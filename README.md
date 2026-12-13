@@ -25,6 +25,10 @@ Paste any Solana token mint — or a pump.fun, DexScreener, GMGN, or GeckoTermin
 |---|---|
 | ![Wump Accuracy](docs/screenshots/accuracy-desktop.png) | ![Wump Share Card](docs/screenshots/share-card.png) |
 
+| Live Forward Test (`/track`) | Live Forward Test, mobile |
+|---|---|
+| ![Wump Track Record](docs/screenshots/track-desktop.png) | ![Wump Track Record Mobile](docs/screenshots/track-mobile.png) |
+
 | Mobile Token View (`390px`) | Docs & MCP (`/docs`) |
 |---|---|
 | ![Wump Mobile](docs/screenshots/token-mobile.png) | ![Wump Docs](docs/screenshots/docs-desktop.png) |

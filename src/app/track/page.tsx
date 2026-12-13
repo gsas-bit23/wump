@@ -24,6 +24,7 @@ export const metadata: Metadata = {
 
 const pct = (v: number | null | undefined, d = 0) => (v == null ? "–" : `${(v * 100).toFixed(d)}%`);
 const short = (m: string) => `${m.slice(0, 4)}…${m.slice(-4)}`;
+const sym = (symbol: string | null, mint: string) => (symbol ? `$${symbol.replace(/^\$+/, "")}` : short(mint));
 
 function Mark({ ok }: { ok: boolean | null }) {
   if (ok == null) return <span className="text-mute">–</span>;
@@ -60,11 +61,12 @@ function Stat({ label, value, sub, accent = false }: { label: string; value: str
   );
 }
 
-function Footnote({ row }: { row: PaperSummaryRow | null }) {
+function Footnote({ row, scored }: { row: PaperSummaryRow | null; scored: number }) {
   if (!row) return null;
   return (
     <div className="num mt-3 text-[11px] text-mute">
       {row.n_predictions} logged · {row.n_pending} pending · {row.n_resolved} resolved · {row.n_no_data} no data
+      {scored > 0 && scored < 30 ? <span className="text-warn"> · early: n = {scored} is too small to read much into</span> : null}
     </div>
   );
 }
@@ -93,7 +95,7 @@ function K3Row({ r, names }: { r: PaperResolvedItem; names: Record<string, strin
     <tr className="border-t border-line/60">
       <td className="py-2 pr-3">
         <Link href={`/t/${p.mint}`} className="font-semibold text-fg hover:text-lime">
-          {p.symbol ? `$${p.symbol}` : short(p.mint)}
+          {sym(p.symbol, p.mint)}
         </Link>
         {k3HighConfidenceFromScore(p.k3_score, p.n_history ?? 0) ? <span className="ml-1 text-[10px] font-bold text-gold" title="High-confidence window">★</span> : null}
         <div className="text-[11px] text-mute">{p.channel ? names[p.channel] ?? `@${p.channel}` : "–"}</div>
@@ -108,7 +110,7 @@ function K3Row({ r, names }: { r: PaperResolvedItem; names: Record<string, strin
       <td className="py-2 pr-3 text-center">
         <Mark ok={r.baseline_correct} />
       </td>
-      <td className="py-2 text-right text-[11px] text-mute" title={`called ${fmtPkt(p.event_ts)} · logged ${fmtPkt(p.predicted_at)}`}>
+      <td className="hidden py-2 text-right text-[11px] text-mute sm:table-cell" title={`called ${fmtPkt(p.event_ts)} · logged ${fmtPkt(p.predicted_at)}`}>
         {fmtPkt(p.event_ts)}
       </td>
     </tr>
@@ -121,7 +123,7 @@ function C2Row({ r }: { r: PaperResolvedItem }) {
     <tr className="border-t border-line/60">
       <td className="py-2 pr-3">
         <Link href={`/t/${p.mint}`} className="font-semibold text-fg hover:text-lime">
-          {p.symbol ? `$${p.symbol}` : short(p.mint)}
+          {sym(p.symbol, p.mint)}
         </Link>
         {c2HighConfidence(p.prob) ? <span className="ml-1 text-[10px] font-bold text-gold" title="High-confidence: likely to hold">★</span> : null}
         <div className="text-[11px] text-mute">graduation</div>
@@ -138,7 +140,7 @@ function C2Row({ r }: { r: PaperResolvedItem }) {
       <td className="py-2 pr-3 text-center">
         <Mark ok={r.baseline_correct} />
       </td>
-      <td className="py-2 text-right text-[11px] text-mute" title={`graduated ${fmtPkt(p.event_ts)} · logged ${fmtPkt(p.predicted_at)}`}>
+      <td className="hidden py-2 text-right text-[11px] text-mute sm:table-cell" title={`graduated ${fmtPkt(p.event_ts)} · logged ${fmtPkt(p.predicted_at)}`}>
         {fmtPkt(p.event_ts)}
       </td>
     </tr>
@@ -148,13 +150,13 @@ function C2Row({ r }: { r: PaperResolvedItem }) {
 function Table({ head, children }: { head: string[]; children: React.ReactNode }) {
   return (
     <div className="mt-4 overflow-x-auto">
-      <table className="w-full min-w-[560px] text-sm">
+      <table className="w-full text-sm">
         <thead>
           <tr>
             {head.map((h, i) => (
               <th
                 key={h}
-                className={`pb-2 pr-3 text-[10px] font-bold uppercase tracking-wider text-mute ${i >= 3 && i <= 4 ? "text-center" : i === 5 ? "text-right" : "text-left"}`}
+                className={`pb-2 pr-3 text-[10px] font-bold uppercase tracking-wider text-mute ${i >= 3 && i <= 4 ? "text-center" : i === 5 ? "hidden text-right sm:table-cell" : "text-left"}`}
               >
                 {h}
               </th>
@@ -214,7 +216,7 @@ export default async function TrackPage() {
           main={d.hc?.k3.hit != null ? `${pct(d.hc.k3.hit)} peak inside` : null}
           sub={d.hc?.k3.baseHit != null ? `vs ${pct(d.hc.k3.baseHit)} baseline${d.hc.k3.lift != null ? ` · ${d.hc.k3.lift.toFixed(2)}×` : ""}` : null}
         />
-        <Footnote row={d.k3} />
+        <Footnote row={d.k3} scored={k3.n} />
         {d.recentK3.length ? (
           <Table head={["Token / caller", "Window", "Actual", "Wump", "Base", "Called"]}>
             {d.recentK3.map((r) => (
@@ -250,7 +252,7 @@ export default async function TrackPage() {
           main={d.hc?.c2.precision != null ? `${pct(d.hc.c2.precision)} held` : null}
           sub={d.hc?.c2.heldAll != null ? `vs ${pct(d.hc.c2.heldAll)} of all graduates` : null}
         />
-        <Footnote row={d.c2} />
+        <Footnote row={d.c2} scored={c2.n} />
         {d.recentC2.length ? (
           <Table head={["Token", "Odds", "Actual", "Wump", "Base", "Graduated"]}>
             {d.recentC2.map((r) => (

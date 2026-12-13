@@ -80,6 +80,9 @@ async function main() {
     await checkPage(desktop, "/accuracy", "accuracy-desktop.png", { waitMs: 800 });
     await checkPage(mobile, "/accuracy", "accuracy-mobile.png", { waitMs: 800 });
 
+    await checkPage(desktop, "/track", "track-desktop.png", { waitMs: 600 });
+    await checkPage(mobile, "/track", "track-mobile.png", { waitMs: 600 });
+
     await checkPage(desktop, "/docs", "docs-desktop.png", { waitMs: 600 });
     await checkPage(mobile, "/docs", "docs-mobile.png", { waitMs: 600 });
 
