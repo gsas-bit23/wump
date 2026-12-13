@@ -170,3 +170,18 @@ test("scores: K3 hit/lift and C2 Brier skill vs base rate", () => {
   assert.equal(fmtOffset(163), "+2h43m");
   assert.equal(fmtOffset(5), "+5m");
 });
+
+test("K3 prediction stores exact selective-rule inputs; score = lambda*kolShare + (1-lambda)*pooledShare", async () => {
+  const { k3HighConfidenceFromFeatures, k3HighConfidenceFromScore } = await import("../src/lib/selective.ts");
+  const pooled = pooledHistogram(Array.from({ length: 800 }, (_, i) => (i * 13) % 1441));
+  const meta = { modelVersion: "v", gitCommit: "g", defHash: "h" };
+  for (const spread of [0, 3, 400]) {
+    const hist = Array.from({ length: 40 }, (_, i) => ({ tsSec: T - 20 * 86400 + i * 3600, ttp: 30 + ((i * 7) % (spread + 1)) }));
+    const p = buildK3Prediction({ shillId: 9, channel: "c", mint: "m", symbol: null, callTsSec: T, seenAt: null, history: hist, pooled, pooledMeta: { nCalls: 800, asOf: null }, nowSec: T }, meta)!;
+    const f = p.features as Record<string, number | boolean>;
+    const lam = p.lambda as number;
+    assert.ok(Math.abs((f.k3_score as number) - (lam * (f.k3_kol_share as number) + (1 - lam) * (f.k3_pooled_share as number))) < 1e-12);
+    assert.equal(f.k3_high_conf, k3HighConfidenceFromScore(f.k3_score as number, p.n_history as number));
+    assert.equal(f.k3_high_conf, k3HighConfidenceFromFeatures({ nHistory: p.n_history as number, kolShare: f.k3_kol_share as number, pooledShare: f.k3_pooled_share as number }));
+  }
+});

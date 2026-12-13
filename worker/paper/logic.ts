@@ -4,6 +4,7 @@
 import { KOL_MAX_MIN, kolPeakWindow, pooledHdrWidth, windowHit, type KolPeakWindow } from "../../src/lib/kol-window.ts";
 import { CROWD_BASE_RATE, crowdHeldProbability, type CrowdFeatures } from "../../src/lib/crowd-model.ts";
 import { holdBucket } from "../../src/lib/crowd.ts";
+import { c2HighConfidence, k3Confidence } from "../../src/lib/selective.ts";
 import { computeOutcome, pickPool, type Candle, type PoolRef } from "./outcome-core.mjs";
 import { entryPrice, priceAt, verdictHeld } from "./pod-label.ts";
 
@@ -93,6 +94,7 @@ export function buildK3Prediction(inp: K3PredictionInput, meta: Meta): Record<st
   const sd = logs.length >= 2 && mean != null ? Math.sqrt(logs.reduce((a, y) => a + (y - mean) ** 2, 0) / (logs.length - 1)) : null;
   const iqr = logs.length ? (quantile(logs, 0.75)! - quantile(logs, 0.25)!) : null;
   const roll = rollingKolHit(inp.history, inp.pooled);
+  const hc = k3Confidence(ttps, inp.pooled); // frozen selective rule inputs (exact, unrounded)
   const t = inp.callTsSec;
   return {
     kind: "k3",
@@ -125,6 +127,8 @@ export function buildK3Prediction(inp: K3PredictionInput, meta: Meta): Record<st
       pooled_cov_win: r6(pooledCoverage(inp.pooled, win.startMin, win.endMin)),
       pooled_cov_base: r6(pooledCoverage(inp.pooled, base.startMin, base.endMin)),
       rolling_n: roll.n, rolling_hit: r6(roll.hit), rolling_base_hit: r6(roll.baseHit), rolling_pooled: "current",
+      k3_score: hc?.score ?? null, k3_kol_share: hc?.kolShare ?? null, k3_pooled_share: hc?.pooledShare ?? null,
+      k3_high_conf: hc?.highConfidence ?? false,
       pooled_n: inp.pooledMeta.nCalls, pooled_asof: inp.pooledMeta.asOf,
       lag_s: Math.max(0, inp.nowSec - t),
     },
@@ -158,7 +162,7 @@ export function buildC2Prediction(inp: C2PredictionInput, meta: Meta): Record<st
     prob,
     bucket: holdBucket(prob),
     base_rate: CROWD_BASE_RATE,
-    features: { ...inp.features, ...inp.inputs, lag_s: Math.max(0, Math.round(inp.nowSec - g)) },
+    features: { ...inp.features, ...inp.inputs, c2_high_conf: c2HighConfidence(prob), lag_s: Math.max(0, Math.round(inp.nowSec - g)) },
     model_version: meta.modelVersion,
     git_commit: meta.gitCommit,
     def_hash: meta.defHash,

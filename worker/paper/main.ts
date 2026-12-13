@@ -51,6 +51,7 @@ const DEF_FILES = [
   "src/lib/crowd-model.json",
   "src/lib/crowd.ts",
   "src/lib/crowd-live.ts",
+  "src/lib/selective.ts",
   "worker/paper/outcome-core.mjs",
   "worker/paper/pod-label.ts",
   "worker/paper/logic.ts",
