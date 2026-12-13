@@ -34,7 +34,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const PROGRESS = process.env.PAPER_PROGRESS_FILE ?? "/workspace/wump-notes/PROGRESS.md";
 const CG_BASE = "https://pro-api.coingecko.com/api/v3";
 const WUMP_KEY_START = 32_760; // GET /key current_total_monthly_calls at Wump project start
-const WUMP_KEY_STOP = Number(process.env.PAPER_WUMP_KEY_STOP ?? 75_000); // stop new CG calls at this Wump total
+const ACCOUNT_KEY_STOP = Number(process.env.PAPER_ACCOUNT_KEY_STOP ?? 400_000); // account-wide backstop: GET /key current_total_monthly_calls (plan 500k/month)
 const PAPER_CG_CAP = Number(process.env.PAPER_CG_CAP ?? 25_000); // forward-test CoinGecko budget
 const SAMPLE_MOD = Number(process.env.PAPER_SAMPLE_MOD ?? 1); // 1 = no sampling (pre-declared; see worker/paper/README.md)
 const STATE_KEY = "paper_state";
@@ -99,7 +99,7 @@ async function saveState(s: State) {
 }
 
 // ------------------------------------------------------------------------------------------------ CoinGecko
-const cg = { credits: 0, byKey: {} as Record<string, number>, unflushed: 0, unflushedBy: {} as Record<string, number>, wumpTotal: 0, keyAt: 0, stopped: "" };
+const cg = { credits: 0, byKey: {} as Record<string, number>, unflushed: 0, unflushedBy: {} as Record<string, number>, wumpTotal: 0, accountCalls: 0, keyAt: 0, stopped: "" };
 class BudgetStop extends Error {}
 
 async function refreshKey() {
@@ -110,13 +110,15 @@ async function refreshKey() {
     const j = (await r.json()) as { current_total_monthly_calls?: number };
     if (typeof j.current_total_monthly_calls === "number") {
       cg.wumpTotal = j.current_total_monthly_calls - WUMP_KEY_START;
+      cg.accountCalls = j.current_total_monthly_calls;
       cg.keyAt = Date.now();
     }
   }
 }
 
 function budgetCheck() {
-  if (cg.wumpTotal >= WUMP_KEY_STOP) cg.stopped = `Wump total ${cg.wumpTotal} >= ${WUMP_KEY_STOP}`;
+  if (cg.accountCalls >= ACCOUNT_KEY_STOP) cg.stopped = `account total ${cg.accountCalls} >= ${ACCOUNT_KEY_STOP}`;
+  // forward-test cap counts ONLY this worker's own credits (persisted in wump_usage src=paper)
   else if (cg.credits >= PAPER_CG_CAP) cg.stopped = `paper credits ${cg.credits} >= ${PAPER_CG_CAP}`;
   else cg.stopped = "";
   if (cg.stopped) throw new BudgetStop(cg.stopped);
@@ -132,6 +134,7 @@ async function cgGet<T>(path: string, key: string): Promise<T | null> {
     for (let attempt = 0; attempt < 3; attempt++) {
       cg.credits++;
       cg.wumpTotal++;
+      cg.accountCalls++;
       cg.unflushed++;
       cg.byKey[key] = (cg.byKey[key] ?? 0) + 1;
       cg.unflushedBy[key] = (cg.unflushedBy[key] ?? 0) + 1;
@@ -452,7 +455,7 @@ async function resolveC2Due() {
 async function summaryLine(): Promise<string> {
   const rows = await supaSelect<Record<string, number | string | null>>("wump_paper_summary?select=*").catch(() => []);
   const parts = rows.map((r) => `${r.kind}: pred=${r.n_predictions} pending=${r.n_pending} resolved=${r.n_resolved} nodata=${r.n_no_data} scored=${r.n_scored}`);
-  return `${parts.join(" | ") || "no predictions yet"} | cg paper=${cg.credits} wumpTotal=${cg.wumpTotal}${cg.stopped ? " STOPPED(" + cg.stopped + ")" : ""}`;
+  return `${parts.join(" | ") || "no predictions yet"} | cg paper=${cg.credits} wumpTotal=${cg.wumpTotal} acct=${cg.accountCalls}${cg.stopped ? " STOPPED(" + cg.stopped + ")" : ""}`;
 }
 
 let lastHealth = 0;
@@ -487,7 +490,7 @@ async function main() {
   await refreshKey();
   await loadResolved();
   await refreshPooled(true);
-  log(`wump-paper up: commit ${GIT} def ${DEF_HASH.slice(0, 12)} started_at ${state.started_at} wm ${state.shill_wm} cg paper=${cg.credits} wumpTotal=${cg.wumpTotal} sample_mod=${state.sample_mod}`);
+  log(`wump-paper up: commit ${GIT} def ${DEF_HASH.slice(0, 12)} started_at ${state.started_at} wm ${state.shill_wm} cg paper=${cg.credits} wumpTotal=${cg.wumpTotal} acct=${cg.accountCalls} sample_mod=${state.sample_mod}`);
   loop("shills", 60_000, pollShills);
   loop("grads", 60_000, pollGrads);
   loop("pooled", 30 * 60_000, () => refreshPooled());

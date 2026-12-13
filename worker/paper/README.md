@@ -26,7 +26,7 @@ already cached it) plus one 15-min OHLCV page per pool per resolver pass (one pa
 C2 needs one 1-min OHLCV page per graduation. Projection ≈ 3–4k credits/day → ~10k for 2.5 days, under the 25k
 forward-test budget, so **no sampling** (`PAPER_SAMPLE_MOD = 1`, every event logged). If sampling were ever enabled it
 is `sha256(mint) mod k == 0`, applied at prediction time to new events only. Guards: the worker stops new CoinGecko
-calls at 25k forward-test credits or when the Wump total (GET /key − 32,760) reaches 75k; unresolved rows then stay
+calls at 25k forward-test credits or when the account-wide total (GET /key current_total_monthly_calls) reaches 400k as a safety backstop; the 25k cap counts only this worker's own credits (wump_usage src=paper); unresolved rows then stay
 pending (shown as pending, never guessed).
 
 ## Run
