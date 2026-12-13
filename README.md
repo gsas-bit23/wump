@@ -59,6 +59,8 @@ CoinGecko Analyst API (`https://pro-api.coingecko.com/api/v3`, server-side `x-cg
 | `GET /onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}` | Live candlestick chart & volume (`15m`, `1h`, or `4h`) on which K3 windows are shaded | 1 / uncached token |
 | `GET /onchain/networks/solana/pools/{pool}` | Resolves pasted DexScreener / GeckoTerminal pool URLs to base token mint | 0–1 (pool URLs only) |
 | `GET /onchain/networks/solana/pools/{pool}/ohlcv/{minute\|hour}` *(upstream HitShit & POD)* | Scores HitShit KOL 24 h `time_to_peak` outcomes (K3 target) and POD graduation `p0` + 1 h hold labels (C2 target) | 0 at request time |
+| `GET /onchain/networks/solana/pools/{pool}/ohlcv/minute` *(live forward test worker)* | Scores every logged forward prediction: 15-min candles for K3 (24 h peak time), 1-min candles for C2 (1 h hold) | 1 per pool per resolver pass |
+| `GET /onchain/networks/solana/tokens/{mint}/pools` *(live forward test worker)* | Pool for a token not yet cached by HitShit / POD | ≤ 1 per new token |
 | `GET /key` | Monthly credit verification and budget monitoring | 0 |
 
 Each uncached token report uses just **2 CoinGecko credits** (0 when cached for 20 minutes).
@@ -70,6 +72,19 @@ Each uncached token report uses just **2 CoinGecko credits** (0 when cached for 
 - **Helius `getTransactionsForAddress`** (Solana RPC, Developer plan): fetches the mint's earliest transaction (creator + creation slot) and paginated pre-graduation bonding-curve transfers (`direction: "out"` and `"in"`, `amount ≥ 1e12`, `blockTime < graduated_at`) to compute bundle, sniper, creator, and top-10 concentration features for C2 (~69 credits once per graduate, cached forever in `wump_crowd_features`).
 - **Helius DAS (`getAsset`)**: authoritative on-chain SPL token metadata, supply, and creator-uploaded logo URIs (proxied via `/api/img` with IPFS fallbacks).
 - **Pump.fun Graduations**: reads on-chain verified pump.fun → PumpSwap migrations from `pod_graduations`.
+
+---
+
+## Live Forward Test (`/track`)
+
+**What:** since **2026-12-13 08:20 UTC (13:20 PKT)** a box worker (pm2 `wump-paper`, code in [`worker/paper/`](worker/paper/README.md)) logs a prediction for **every new KOL call** (K3 caller window) and **every new pump.fun graduation** (C2 hold odds) the moment it appears, before its outcome exists. It scores each one later from CoinGecko candles using the exact HitShit / POD label code.
+
+**Why trust it:** predictions and outcomes are in two **append-only** Supabase tables (`wump_paper_predictions`, `wump_paper_resolutions`). Triggers block every UPDATE, DELETE and TRUNCATE, the public key is read-only, and `predicted_at` is stamped by the database. A C2 row that arrives after graduation + 1 h is rejected. Every row carries the git commit and a hash of the model and label code. Nothing is backfilled and nothing is sampled. Missing data is counted as "no data", never guessed.
+
+**How to read `/track`:**
+- **K3**: share of calls whose 24 h peak landed inside the caller's window, next to the **same-width all-KOL window** (the pre-registered baseline), plus the lift. Only calls by KOLs with ≥ 10 resolved calls are scored. For other KOLs the window equals the baseline.
+- **C2**: **Brier skill score** vs always predicting the training base rate (27.2%), plus accuracy at p ≥ 50% next to the baseline's accuracy.
+- Before results exist, the page shows "Collecting — N pending, first results at …". It shows no numbers until outcomes are in.
 
 ---
 

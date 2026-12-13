@@ -25,6 +25,12 @@ export default function NavHeader() {
             Check
           </Link>
           <Link
+            href="/track"
+            className="rounded-full px-3 py-1.5 text-mute transition hover:bg-panel2 hover:text-fg"
+          >
+            Track
+          </Link>
+          <Link
             href="/accuracy"
             className="rounded-full px-3 py-1.5 text-mute transition hover:bg-panel2 hover:text-fg"
           >

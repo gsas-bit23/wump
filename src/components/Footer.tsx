@@ -10,6 +10,9 @@ export default function Footer() {
           <span>Free for everyone · Tested past patterns, not financial advice</span>
         </div>
         <div className="flex flex-wrap items-center gap-4">
+          <Link href="/track" className="hover:text-fg">
+            Track record
+          </Link>
           <Link href="/accuracy" className="hover:text-fg">
             Accuracy
           </Link>

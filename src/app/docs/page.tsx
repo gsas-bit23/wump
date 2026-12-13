@@ -52,6 +52,7 @@ export default function DocsPage() {
           {[
             ["#k3", "Caller windows (K3)"],
             ["#c2", "Hold odds (C2)"],
+            ["#forward", "Live forward test"],
             ["#data", "CoinGecko & data"],
             ["#credits", "Credits"],
             ["#mcp", "Free MCP"],
@@ -113,6 +114,41 @@ export default function DocsPage() {
           Validated on {c2.n} held-out graduates (BSS +{(c2.bss * 100).toFixed(1)}%, AUC {c2.auc.toFixed(2)}) and confirmed on {R.crowd.confirm.n} later
           graduates (BSS +{(R.crowd.confirm.bss * 100).toFixed(1)}%, AUC {R.crowd.confirm.auc.toFixed(2)}). Not in the POD feed → &ldquo;no data&rdquo;.
         </p>
+      </Section>
+
+      <Section id="forward" title="Live forward test (/track)">
+        <p>
+          Since <strong className="text-fg">Dec 13, 2026 08:20 UTC (13:20 PKT)</strong> a worker logs a prediction for every new event the moment it shows up,
+          before its outcome exists. Results are on{" "}
+          <Link href="/track" className="underline decoration-line underline-offset-2 hover:text-lime">
+            /track
+          </Link>
+          .
+        </p>
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li>
+            <strong className="text-fg">K3</strong>: every new KOL call in the HitShit feed. Window from the frozen K3 code with the caller&apos;s resolved
+            history at that moment (<C>call ts ≤ now − 24h</C>). Scored 24 h later from 15-min CoinGecko candles with HitShit&apos;s exact
+            time-to-peak code. <strong className="text-fg">Baseline</strong>: the all-KOL window of the same width (the pre-registered comparator). The
+            headline counts calls by KOLs with ≥ 10 resolved calls (for others the window equals the baseline).
+          </li>
+          <li>
+            <strong className="text-fg">C2</strong>: every new pump.fun graduation in the POD feed that has a graduation price, predicted within 55 min of
+            graduation. Scored from 1-min CoinGecko candles with POD&apos;s exact rule: held = price 1 h after graduation above the graduation price.{" "}
+            <strong className="text-fg">Baseline</strong>: always predicting the training base rate (27.2%). Metric: Brier skill score (the
+            pre-registered one). Accuracy uses p ≥ 50% as a &ldquo;holds&rdquo; call.
+          </li>
+          <li>
+            <strong className="text-fg">Append-only</strong>: predictions and outcomes live in two Supabase tables whose triggers block every UPDATE,
+            DELETE and TRUNCATE. The public key can only read them. <C>predicted_at</C> is stamped by the database, and late inserts are rejected.
+            Each row stores the git commit and a hash of the model and label code.
+          </li>
+          <li>
+            <strong className="text-fg">No sampling</strong>: every event is logged. The CoinGecko cost was estimated at ~10k credits for the test,
+            under the 25k budget. If a cap is ever hit, unresolved rows stay pending. They are never guessed. Missing candles or pools count as
+            &ldquo;no data&rdquo;, shown separately.
+          </li>
+        </ul>
       </Section>
 
       <Section id="data" title="CoinGecko API & data sources">
