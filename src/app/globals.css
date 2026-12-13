@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #070b17;
+  --navy: #0c1327;
+  --panel: #111a34;
+  --panel2: #172347;
+  --line: #233362;
+  --fg: #eef3ff;
+  --mute: #8e9cc7;
+  --lime: #b8f53a;
+  --pink: #ff3d9a;
+  --gold: #f6c235;
+  --cyan: #38bdf8;
+  --warn: #ff9f43;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-navy: var(--navy);
+  --color-panel: var(--panel);
+  --color-panel2: var(--panel2);
+  --color-line: var(--line);
+  --color-fg: var(--fg);
+  --color-mute: var(--mute);
+  --color-lime: var(--lime);
+  --color-pink: var(--pink);
+  --color-gold: var(--gold);
+  --color-cyan: var(--cyan);
+  --color-warn: var(--warn);
+  --font-display: var(--font-lilita);
+  --font-sans: var(--font-jakarta);
+  --font-mono: var(--font-jbmono);
+}
+
+html {
+  background: var(--bg);
+  color: var(--fg);
+  overflow-x: hidden;
+}
+
+body {
+  font-family: var(--font-jakarta), system-ui, sans-serif;
+  background:
+    radial-gradient(950px 480px at 88% -8%, rgba(255, 61, 154, 0.11), transparent 60%),
+    radial-gradient(900px 520px at 10% -5%, rgba(184, 245, 58, 0.08), transparent 58%),
+    radial-gradient(750px 500px at 50% 108%, rgba(56, 189, 248, 0.07), transparent 60%),
+    var(--bg);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+.display {
+  font-family: var(--font-lilita), "Arial Rounded MT Bold", system-ui, sans-serif;
+  letter-spacing: 0.015em;
+}
+
+.num {
+  font-family: var(--font-jbmono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.card {
+  background: linear-gradient(180deg, var(--panel), var(--navy));
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+
+.card-subtle {
+  background: rgba(17, 26, 52, 0.72);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+@keyframes wump-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes wump-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.wump-bob {
+  animation: wump-bob 2.8s ease-in-out infinite;
+}
+
+.live-dot {
+  animation: wump-pulse 1.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wump-bob, .live-dot { animation: none !important; }
+}
