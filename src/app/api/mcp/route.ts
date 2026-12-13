@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/db";
 import { parseMintInput } from "@/lib/parse-mint";
-import { computeSellMap, getCachedSellMap, resolveToMint } from "@/lib/sell-map";
+import { computeTokenReport, getCachedTokenReport, resolveToMint } from "@/lib/token-report";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,14 +12,14 @@ const MCP_INFO = {
   name: "wump-mcp",
   version: "1.0.0",
   description:
-    "Free read-only Solana token report: when the KOLs who called a token usually saw their calls peak (per-caller timing windows), pump.fun graduation hold odds (LOW/MED/HIGH), and descriptive top-holder cost-basis facts. Data by Coingecko API.",
+    "Free read-only Solana token report: when the KOLs who called a token usually saw their calls peak (K3 per-caller timing windows), pump.fun graduation 1 h hold odds (C2 LOW/MED/HIGH), and live CoinGecko market stats. Data by Coingecko API.",
 };
 
 const TOOLS = [
   {
     name: "token_report",
     description:
-      "For a Solana token: (1) each tracked Telegram KOL who called it and the window after posting in which that KOL's past calls usually peaked (timing only; tested on 4,544 held-out calls: 57% vs 45% for a same-width all-KOL window); (2) for pump.fun graduates in the POD feed, the odds it held its graduation price 1 h later, judged at graduation, as LOW/MED/HIGH (Brier skill +16% on held-out graduations); (3) descriptive facts about today's top holders (underwater count, cost basis, past exit multiples; not a prediction of where they sell). Accepts a mint or pump.fun/DexScreener/GMGN URL. Not financial advice. Data by Coingecko API.",
+      "For a Solana token: (1) each tracked Telegram KOL who called it and the window after posting in which that KOL's past calls usually peaked (K3 timing only; tested on 4,544 held-out calls: 57% vs 45% for a same-width all-KOL window, 1.25x); (2) for pump.fun graduates in the POD feed, the odds it held its graduation price 1 h later, judged at graduation, as LOW/MED/HIGH (C2 Brier skill +16% TEST, +17% CONFIRM); (3) live price, market cap, liquidity, 24 h volume, and pool/DEX from CoinGecko. Accepts a mint or pump.fun/DexScreener/GMGN URL. Not financial advice. Data by Coingecko API.",
     inputSchema: {
       type: "object",
       properties: {
@@ -45,7 +45,7 @@ export async function GET() {
     protocol: "MCP Streamable HTTP (JSON-RPC 2.0 over POST)",
     server: MCP_INFO,
     tools: TOOLS,
-    rateLimit: "15 uncached maps/hour per IP (cached reads up to 60/hour). Free, no API key required.",
+    rateLimit: "15 uncached reports/hour per IP (cached reads up to 60/hour). Free, no API key required.",
     attribution: "Data by Coingecko API (https://www.coingecko.com/en/api)",
   });
 }
@@ -91,8 +91,7 @@ export async function POST(req: NextRequest) {
   if (method === "tools/call") {
     const toolName = String(body.params?.name ?? "");
     const args = (body.params?.arguments ?? {}) as Record<string, unknown>;
-    // "sell_map" kept as an unlisted alias for early clients
-    if (toolName !== "token_report" && toolName !== "sell_map") {
+    if (toolName !== "token_report") {
       return NextResponse.json({
         jsonrpc: "2.0",
         id,
@@ -138,8 +137,8 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    let map = await getCachedSellMap(mint);
-    if (!map) {
+    let report = await getCachedTokenReport(mint);
+    if (!report) {
       const freshRl = await checkRateLimit(`mcp-fresh:${hash}`, 15, 3600);
       if (!freshRl.allowed) {
         return NextResponse.json({
@@ -147,14 +146,14 @@ export async function POST(req: NextRequest) {
           id,
           result: {
             isError: true,
-            content: [{ type: "text", text: `Fresh map rate limit reached (15/hr). Resets at ${freshRl.reset_at}.` }],
+            content: [{ type: "text", text: `Fresh report rate limit reached (15/hr). Resets at ${freshRl.reset_at}.` }],
           },
         });
       }
-      map = await computeSellMap(mint, { src: "mcp" });
+      report = await computeTokenReport(mint, { src: "mcp" });
     }
 
-    if (!map) {
+    if (!report) {
       return NextResponse.json({
         jsonrpc: "2.0",
         id,
@@ -166,41 +165,49 @@ export async function POST(req: NextRequest) {
     }
 
     const compact = {
-      mint: map.mint,
-      symbol: map.token.symbol,
-      name: map.token.name,
-      priceUsd: map.token.priceUsd,
-      marketCapUsd: map.token.marketCapUsd,
-      verdict: map.verdict,
+      mint: report.mint,
+      symbol: report.token.symbol,
+      name: report.token.name,
+      market: {
+        priceUsd: report.token.priceUsd,
+        marketCapUsd: report.token.marketCapUsd,
+        liquidityUsd: report.token.liquidityUsd,
+        volume24hUsd: report.token.volume24hUsd,
+        poolDex: report.token.poolDex,
+        poolAddress: report.token.poolAddress,
+      },
+      verdict: report.verdict,
       callers: {
-        totalCallsAllTime: map.kols.totalCallsAllTime,
-        recent7dCalls: map.kols.recent7dCalls,
-        windows: map.kols.signals.map((k) => ({
+        totalCallsAllTime: report.kols.totalCallsAllTime,
+        recent7dCalls: report.kols.recent7dCalls,
+        windows: report.kols.signals.map((k) => ({
           kol: k.displayName,
           channel: k.channel,
           calledAt: k.shillTs,
           pastCallsPeakedMinutesAfterPosting: [Math.round(k.windowStartMin), Math.round(k.windowEndMin)],
-          windowSource: k.source === "kol" ? `this KOL's ${k.nHistory} resolved calls (shrunk toward all KOLs)` : "all-KOL window (fewer than 10 resolved calls)",
+          windowSource:
+            k.source === "kol"
+              ? `this KOL's ${k.nHistory} resolved calls (shrunk toward all KOLs)`
+              : "all-KOL window (fewer than 10 resolved calls)",
           windowStatus: k.windowStatus,
         })),
-        allKolWindowMinutes: map.kols.pooledWindow
-          ? [Math.round(map.kols.pooledWindow.startMin), Math.round(map.kols.pooledWindow.endMin)]
+        allKolWindowMinutes: report.kols.pooledWindow
+          ? [Math.round(report.kols.pooledWindow.startMin), Math.round(report.kols.pooledWindow.endMin)]
           : null,
       },
       holdOdds:
-        map.crowd.status === "ok"
+        report.crowd.status === "ok"
           ? {
-              bucket: map.crowd.bucket,
+              bucket: report.crowd.bucket,
               meaning: "odds the token held its graduation price 1 h after graduation, judged at graduation",
-              graduatedAt: map.crowd.graduatedAt,
-              outcomeAlreadyHappened: map.crowd.outcomeWindowPassed,
+              graduatedAt: report.crowd.graduatedAt,
+              outcomeAlreadyHappened: report.crowd.outcomeWindowPassed,
             }
-          : { bucket: null, reason: map.crowd.reason ?? "no data" },
-      holders: map.whales.history,
-      computedAt: map.computedAt,
-      cached: map.cached,
+          : { bucket: null, reason: report.crowd.reason ?? "no data" },
+      computedAt: report.computedAt,
+      cached: report.cached,
       method: "https://wump.vercel.app/docs (pre-registered results at /accuracy)",
-      disclaimer: "Past patterns, not financial advice. Holder exit levels were tested and did not predict sells (0.8x random).",
+      disclaimer: "Past patterns, not financial advice.",
       attribution: "Data by Coingecko API (https://www.coingecko.com/en/api)",
     };
 

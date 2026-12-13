@@ -54,13 +54,7 @@ export async function supaRpc<T = unknown>(fn: string, body: Record<string, unkn
 }
 
 export async function wumpIngest(
-  tbl:
-    | "wump_maps"
-    | "wump_wallet_habits"
-    | "wump_backtest_rows"
-    | "wump_backtest_summary"
-    | "wump_kv"
-    | "wump_crowd_features",
+  tbl: "wump_maps" | "wump_kv" | "wump_crowd_features",
   rows: Record<string, unknown>[],
   conflict?: string,
 ): Promise<number> {

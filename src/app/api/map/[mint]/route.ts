@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/db";
 import { isValidMint } from "@/lib/parse-mint";
-import { computeSellMap, getCachedSellMap } from "@/lib/sell-map";
+import { computeTokenReport, getCachedTokenReport } from "@/lib/token-report";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,11 +28,11 @@ export async function GET(
 
   const refresh = req.nextUrl.searchParams.get("refresh") === "1";
 
-  // Serve cached map immediately without consuming rate-limit quota
+  // Serve cached report immediately without consuming rate-limit quota
   if (!refresh) {
-    const cached = await getCachedSellMap(mint);
+    const cached = await getCachedTokenReport(mint);
     if (cached) {
-      return NextResponse.json({ ok: true, map: cached }, {
+      return NextResponse.json({ ok: true, report: cached, map: cached }, {
         headers: { "Cache-Control": "public, max-age=60, s-maxage=120" },
       });
     }
@@ -45,7 +45,7 @@ export async function GET(
     return NextResponse.json(
       {
         ok: false,
-        error: "Rate limit reached (20 fresh maps per hour). Try a cached token or check back shortly.",
+        error: "Rate limit reached (20 fresh reports per hour). Try a cached token or check back shortly.",
         code: "RATE_LIMITED",
         resetAt: rl.reset_at,
       },
@@ -57,8 +57,8 @@ export async function GET(
   }
 
   try {
-    const map = await computeSellMap(mint, { force: refresh, src: "web" });
-    if (!map) {
+    const report = await computeTokenReport(mint, { force: refresh, src: "web" });
+    if (!report) {
       return NextResponse.json(
         {
           ok: false,
@@ -69,7 +69,7 @@ export async function GET(
       );
     }
     return NextResponse.json(
-      { ok: true, map },
+      { ok: true, report, map: report },
       {
         headers: {
           "Cache-Control": "public, max-age=60, s-maxage=120",

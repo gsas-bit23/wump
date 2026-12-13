@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { parseMintInput } from "@/lib/parse-mint";
-import { resolveToMint } from "@/lib/sell-map";
+import { resolveToMint } from "@/lib/token-report";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

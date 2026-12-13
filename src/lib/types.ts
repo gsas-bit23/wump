@@ -18,54 +18,6 @@ export interface TokenMeta {
   isPumpfun: boolean;
 }
 
-export interface WalletHabit {
-  wallet: string;
-  totalTokens: number;
-  nEvaluated: number;
-  nClosed: number;
-  nWins: number;
-  medExitMult: number | null; // median across all closed non-stable trades
-  tpMedMult: number | null; // raw median profitable take-profit multiple (mult >= 1.05)
-  tpP25: number | null;
-  tpP75: number | null;
-  effectiveMult: number; // Empirical-Bayes shrunk multiple used for projection
-  usedPrior: boolean;
-  winRate: number | null;
-  ridesToZeroRate: number | null;
-  cached?: boolean;
-}
-
-export interface WhaleProjection {
-  rank: number;
-  wallet: string;
-  label: string | null;
-  source: "top_holders" | "top_traders";
-  balance: number;
-  supplyPct: number; // e.g., 3.6 = 3.6%
-  valueUsd: number;
-  avgBuyPriceUsd: number;
-  unrealizedPnlPct: number | null;
-  habit: WalletHabit;
-  projectedSellPriceUsd: number;
-  pctFromCurrent: number; // e.g., 0.38 = +38%, -0.15 = -15% (already in sell zone)
-  inSellZone: boolean;
-}
-
-export interface SellWall {
-  id: string;
-  lowPriceUsd: number;
-  highPriceUsd: number;
-  centerPriceUsd: number;
-  pctFromCurrent: number; // (center / current - 1)
-  inSellZone: boolean;
-  supplyPct: number;
-  valueUsd: number;
-  liquidityRatio: number | null; // valueUsd / pool liquidityUsd
-  whaleCount: number;
-  weightedHabitMult: number;
-  wallets: string[];
-}
-
 export interface KolCallSignal {
   channel: string;
   displayName: string;
@@ -118,19 +70,7 @@ export interface CrowdHold {
   cached: boolean;
 }
 
-/** Descriptive facts about today's top holders (no prediction). */
-export interface HolderHistory {
-  profiled: number;
-  underwaterCount: number;
-  underwaterSupplyPct: number; // of supply, sum over underwater profiled holders
-  profiledSupplyPct: number;
-  medianCostBasisUsd: number | null;
-  medianCostVsPrice: number | null; // price / median cost basis - 1
-  medianPastExitMult: number | null; // median over holders with >= 3 closed past tokens
-  holdersWithExitHistory: number;
-}
-
-export interface SellMap {
+export interface TokenReport {
   schemaVersion: number;
   mint: string;
   computedAt: string;
@@ -141,25 +81,6 @@ export interface SellMap {
   verdictParts: {
     kol: string | null;
     crowd: string | null;
-    whale: string | null;
-  };
-  whales: {
-    totalScanned: number;
-    filteredOut: number;
-    filteredReasons: {
-      noAvgBuy: number;
-      programOrPool: number;
-    };
-    analyzedCount: number;
-    coveredSupplyPct: number;
-    coveredValueUsd: number;
-    inSellZoneSupplyPct: number;
-    inSellZoneValueUsd: number;
-    nextWall: SellWall | null;
-    walls: SellWall[];
-    holders: WhaleProjection[];
-    populationPriorMult: number;
-    history: HolderHistory;
   };
   kols: KolSummary;
   crowd: CrowdHold;
@@ -175,58 +96,4 @@ export interface SellMap {
     computeMs: number;
     degradedReason: string | null;
   };
-}
-
-export interface BacktestSummary {
-  runId: string;
-  computedAt: string;
-  sample: {
-    totalTokens: number;
-    whaleWallTokens: number;
-    kolCallEvents: number;
-    crowdGraduations: number;
-    cohorts: Record<string, number>;
-  };
-  whaleWalls: {
-    nTokens: number;
-    nWallsEvaluated: number;
-    bandPct: number; // e.g., 0.10 = +/-10%
-    predictedSellVolShare: number;
-    randomBaselineSellVolShare: number;
-    sellVolLift: number;
-    sellVolLiftCi95: [number, number];
-    wallTouchRate: number;
-    wallReversalRate: number;
-    randomReversalRate: number;
-    reversalLift: number;
-    reversalLiftCi95: [number, number];
-  };
-  kolWindows: {
-    nEvents: number;
-    kolWindowHitRate: number;
-    globalMedianHitRate: number;
-    lift: number;
-    liftCi95: [number, number];
-    medianAbsTimeErrMin: number;
-    baselineAbsTimeErrMin: number;
-  };
-  crowdOdds: {
-    nEvaluated: number;
-    brierScore: number;
-    naiveBrierScore: number;
-    brierSkillScore: number;
-    calibrationBuckets: {
-      bucket: string;
-      n: number;
-      predictedPct: number;
-      actualPct: number;
-    }[];
-  };
-  caveats: string[];
-  attestation?: {
-    network: "devnet";
-    txSignature: string;
-    hashSha256: string;
-    explorerUrl: string;
-  } | null;
 }

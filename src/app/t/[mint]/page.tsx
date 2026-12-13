@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import TokenMapView from "@/components/TokenMapView";
+import TokenReportView from "@/components/TokenReportView";
 import { isValidMint } from "@/lib/parse-mint";
-import { getCachedSellMap } from "@/lib/sell-map";
+import { getCachedTokenReport } from "@/lib/token-report";
 
 export const dynamic = "force-dynamic";
 
@@ -11,13 +11,13 @@ export async function generateMetadata({
   params: Promise<{ mint: string }>;
 }): Promise<Metadata> {
   const { mint } = await params;
-  const cached = isValidMint(mint) ? await getCachedSellMap(mint).catch(() => null) : null;
+  const cached = isValidMint(mint) ? await getCachedTokenReport(mint).catch(() => null) : null;
   const title = cached
     ? `$${cached.token.symbol}: when do callers dump? — wump`
     : `${mint.slice(0, 6)}…: when do callers dump? — wump`;
   const description = cached
     ? `${cached.verdict} · Data by Coingecko API`
-    : "When the KOLs who called this token usually peaked, plus pump.fun hold odds and top-holder facts. Data by Coingecko API.";
+    : "When the KOLs who called this token usually peaked, plus pump.fun graduation hold odds. Data by Coingecko API.";
 
   return {
     title,
@@ -41,6 +41,6 @@ export default async function TokenPage({
   params: Promise<{ mint: string }>;
 }) {
   const { mint } = await params;
-  const cached = isValidMint(mint) ? await getCachedSellMap(mint).catch(() => null) : null;
-  return <TokenMapView mint={mint} initialMap={cached} />;
+  const cached = isValidMint(mint) ? await getCachedTokenReport(mint).catch(() => null) : null;
+  return <TokenReportView mint={mint} initialReport={cached} />;
 }

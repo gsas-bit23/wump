@@ -42,7 +42,7 @@ export default function WumpMascot({
           <stop offset="100%" stopColor="#38bdf8" />
         </linearGradient>
       </defs>
-      {/* Whale tail fin behind coin */}
+      {/* Accent tail fin behind coin */}
       <path
         d="M90 66 C106 60 112 46 114 38 C104 42 98 48 93 52 C98 44 98 34 94 26 C87 35 84 46 84 56 Z"
         fill="#ff3d9a"

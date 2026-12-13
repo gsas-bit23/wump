@@ -2,7 +2,7 @@
 // Warms real sample tokens and writes the 4 home-page samples into wump_kv['featured_samples']:
 // a KOL-called token (K3 window), a fresh pump.fun graduate in the POD feed (C2 bucket), a mid-cap (JUP), a memecoin.
 //   set -a; . <env>; set +a; node scripts/warm-samples.mjs
-import { computeSellMap } from "../src/lib/sell-map.ts";
+import { computeTokenReport } from "../src/lib/token-report.ts";
 import { supaSelect, wumpIngest } from "../src/lib/db.ts";
 
 async function main() {
@@ -29,12 +29,12 @@ async function main() {
   const warmed = [];
   for (const c of candidates) {
     try {
-      const m = await computeSellMap(c.mint, { force: true, src: "warm" });
+      const m = await computeTokenReport(c.mint, { force: true, src: "warm" });
       if (!m) continue;
       console.log(
-        `WARMED [${c.tag}] $${m.token.symbol} (${c.mint.slice(0, 8)}): callers=${m.kols.signals.length} crowd=${m.crowd.bucket ?? m.crowd.status} holders=${m.whales.history.profiled} credits=${m.meta.creditsUsed} helius=${m.meta.heliusCalls} | ${m.verdict}`,
+        `WARMED [${c.tag}] $${m.token.symbol} (${c.mint.slice(0, 8)}): callers=${m.kols.signals.length} crowd=${m.crowd.bucket ?? m.crowd.status} credits=${m.meta.creditsUsed} helius=${m.meta.heliusCalls} | ${m.verdict}`,
       );
-      warmed.push({ ...c, map: m });
+      warmed.push({ ...c, report: m });
     } catch (e) {
       console.warn("Warm failed for", c.mint, e.message);
     }
@@ -44,14 +44,18 @@ async function main() {
   const add = (w) => {
     if (w && !picked.some((p) => p.mint === w.mint)) picked.push({ mint: w.mint, tag: w.tag });
   };
-  add(warmed.find((w) => w.tag === "KOL called" && w.map.kols.headline?.source === "kol"));
-  add(warmed.find((w) => w.tag === "Fresh grad" && w.map.crowd.status === "ok"));
+  add(warmed.find((w) => w.tag === "KOL called" && w.report.kols.headline?.source === "kol"));
+  add(warmed.find((w) => w.tag === "Fresh grad" && w.report.crowd.status === "ok"));
   add(warmed.find((w) => w.tag === "Mid-cap"));
   add(warmed.find((w) => w.tag === "Memecoin"));
   for (const w of warmed) if (picked.length < 4) add(w);
 
   if (picked.length) {
-    await wumpIngest("wump_kv", [{ k: "featured_samples", v: { samples: picked.slice(0, 4), updatedAt: new Date().toISOString() } }], "k");
+    await wumpIngest(
+      "wump_kv",
+      [{ k: "featured_samples", v: { samples: picked.slice(0, 4), updatedAt: new Date().toISOString() } }],
+      "k",
+    );
     console.log("Saved featured_samples:", picked.slice(0, 4));
   }
 }

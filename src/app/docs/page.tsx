@@ -4,8 +4,9 @@ import CgBadge from "@/components/CgBadge";
 import R from "@/data/method-results.json";
 
 export const metadata: Metadata = {
-  title: "Docs — methods, data & MCP · wump",
-  description: "How Wump computes caller timing windows (K3), pump.fun hold odds (C2) and descriptive holder facts; data sources, credits and MCP usage.",
+  title: "Docs — methods, CoinGecko API & MCP · wump",
+  description:
+    "How Wump computes caller dump-timing windows (K3) and pump.fun graduation hold odds (C2), how CoinGecko API and Solana are used, and free MCP usage.",
 };
 
 function C({ children }: { children: React.ReactNode }) {
@@ -26,8 +27,8 @@ const MCP_EXAMPLE = `POST /api/mcp
  "params":{"name":"token_report","arguments":{"mint":"<mint or pump.fun URL>"}}}`;
 
 export default function DocsPage() {
-  const k3 = R.kol.test.find((r) => r.id === "K3")!;
-  const c2 = R.crowd.test.find((r) => r.id === "C2")!;
+  const k3 = R.kol.test;
+  const c2 = R.crowd.test;
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <section className="card p-5 sm:p-7">
@@ -39,22 +40,21 @@ export default function DocsPage() {
           <CgBadge />
         </div>
         <p className="mt-3 text-sm text-mute">
-          Wump answers two questions about a Solana token: <strong className="text-fg">when do the callers who posted it usually dump?</strong> and{" "}
-          <strong className="text-fg">will a fresh pump.fun graduate hold?</strong> Both methods passed a pre-registered test on held-out data (
+          Paste a Solana token to answer two pre-registered, held-out tested questions:{" "}
+          <strong className="text-fg">when do callers usually dump?</strong> and <strong className="text-fg">will a fresh pump.fun graduate hold?</strong>{" "}
+          See full test numbers on{" "}
           <Link href="/accuracy" className="underline decoration-line underline-offset-2 hover:text-lime">
             /accuracy
           </Link>
-          ). It also shows descriptive facts about today&apos;s top holders.
+          .
         </p>
         <nav className="mt-4 flex flex-wrap gap-2 text-xs">
           {[
             ["#k3", "Caller windows (K3)"],
             ["#c2", "Hold odds (C2)"],
-            ["#holders", "Holder facts"],
-            ["#tested", "What failed"],
-            ["#data", "Data sources"],
+            ["#data", "CoinGecko & data"],
             ["#credits", "Credits"],
-            ["#mcp", "MCP"],
+            ["#mcp", "Free MCP"],
             ["#faq", "FAQ"],
           ].map(([h, t]) => (
             <a key={h} href={h} className="rounded-full border border-line bg-panel2 px-3 py-1 font-semibold text-fg hover:border-lime/50">
@@ -66,129 +66,75 @@ export default function DocsPage() {
 
       <Section id="k3" title="Caller timing windows (K3)">
         <p>
-          For every tracked KOL who posted the token, Wump shows the window after posting in which that KOL&apos;s past calls usually reached their 24 h
-          price peak, e.g. <em>&ldquo;this caller&apos;s past calls usually peaked 25m–9h after posting&rdquo;</em>. Timing only: per-KOL peak size tested
-          worse than the all-KOL median, so Wump never shows a peak size or target price.
+          For every tracked Telegram KOL who called the token, Wump plots the window after posting in which that caller&apos;s past calls usually hit their
+          24 h price peak — e.g. <em>&ldquo;past calls usually peaked 25m–9h after posting&rdquo;</em>. Timing only; never peak size or target price.
         </p>
         <ol className="list-decimal space-y-1.5 pl-5">
           <li>
-            Target: <C>y = log1p(minutes from call to the 24 h peak)</C> on [0, 1440]. Only calls whose 24 h outcome is resolved (<C>call ts ≤ now − 24h</C>
-            ) count as history.
+            Target: <C>log1p(minutes from call to 24 h peak)</C> on [0, 1440], scored from CoinGecko OHLCV candles in HitShit. Only resolved calls (
+            <C>call ts ≤ now − 24h</C>) count as history.
           </li>
           <li>
-            Width <C>w</C> = the pooled HDR50: the shortest log-interval holding half of all resolved calls from all KOLs. Every window has this width.
+            Width <C>w</C> = pooled HDR50 (shortest log-interval holding 50% of all resolved calls). Every window shares this width.
           </li>
           <li>
-            Placement: choose the left edge that maximises <C>λ·F_KOL(window) + (1−λ)·F_all(window)</C> with <C>λ = n/(n+20)</C>, where <C>n</C> is the
-            KOL&apos;s resolved calls. KOLs with fewer than 10 resolved calls get the all-KOL window (labelled as such).
+            Placement: pick the left edge maximizing <C>λ·F_KOL(window) + (1−λ)·F_all(window)</C> with <C>λ = n/(n+20)</C>. Callers with &lt; 10 resolved
+            calls get the all-caller window (labeled).
           </li>
-          <li>On the chart the window is a shaded band starting at the call time. Status: before / inside / after the window.</li>
         </ol>
         <p>
-          Tested on {k3.nCalls.toLocaleString("en-US")} held-out calls by {k3.nKols} KOLs: {(k3.hit * 100).toFixed(0)}% vs {(k3.hitPooled * 100).toFixed(0)}%
-          for a same-width all-KOL window ({k3.lift.toFixed(2)}×), confirmed on {R.kol.confirm.nCalls.toLocaleString("en-US")} later calls.
-        </p>
-        <p>
-          Storage: <C>wump_kol_ttp</C> (per-KOL sorted time-to-peak lists) and <C>wump_kv[&apos;kol_pooled_ttp_hist&apos;]</C> (1,441 minute counts). Both are
-          rebuilt inside Postgres by the guarded RPC <C>wump_refresh_kol_ttp</C> from HitShit&apos;s <C>outcomes</C> × <C>shills</C> (read-only). The web app
-          triggers it on demand when the data is older than 1 hour (throttled, ~0.5 s), so no background worker is needed.
+          Validated on {k3.nCalls.toLocaleString("en-US")} held-out calls ({(k3.hit * 100).toFixed(0)}% vs {(k3.hitPooled * 100).toFixed(0)}%,{" "}
+          {k3.lift.toFixed(2)}×) and confirmed on {R.kol.confirm.nCalls.toLocaleString("en-US")} later calls ({R.kol.confirm.lift.toFixed(2)}×). Stored in{" "}
+          <C>wump_kol_ttp</C> and refreshed on-demand inside Postgres (~0.5 s, ≤1/hr).
         </p>
       </Section>
 
       <Section id="c2" title="Will it hold? (C2)">
         <p>
-          For pump.fun graduates in the POD feed: the odds that the price 1 hour after graduation was above the graduation price, judged with information
-          known <em>at</em> graduation. Shown as <strong className="text-fg">LOW</strong> (p &lt; {R.crowd.displayBuckets.lowBelow}),{" "}
-          <strong className="text-fg">MED</strong> or <strong className="text-fg">HIGH</strong> (p ≥ {R.crowd.displayBuckets.highFrom}), never as a precise
-          percentage. For tokens older than 1 hour the outcome has already happened; the badge then reads as &ldquo;at graduation the model said…&rdquo;.
+          For pump.fun graduates in the POD feed: the odds that the CoinGecko price 1 h after graduation stayed above the graduation price, judged strictly
+          at graduation. Shown as <strong className="text-fg">LOW</strong> (p &lt; {R.crowd.displayBuckets.lowBelow}),{" "}
+          <strong className="text-fg">MED</strong>, or <strong className="text-fg">HIGH</strong> (p ≥ {R.crowd.displayBuckets.highFrom}).
         </p>
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
-            POD features (<C>pod_graduations</C>, read-only): time to graduate, market cap at graduation, mayhem flag, hour of day.
+            <strong className="text-fg">POD graduation metadata</strong> (<C>pod_graduations</C>): time to graduate, graduation market cap (<C>p0</C> from
+            CoinGecko 1m open), mayhem flag, hour of day.
           </li>
           <li>
-            On-chain features from Helius <C>getTransactionsForAddress</C>: bonding-curve transfers ≥ 0.1% of supply before graduation, giving large net
-            buyers, top-10 net share, creator share, sniper share (≤ 3 slots after creation), bundle share (creation slot) and large-transfer count. Creator =
-            fee payer of the mint&apos;s first transaction.
+            <strong className="text-fg">Solana on-chain features</strong> (Helius <C>getTransactionsForAddress</C>): pre-graduation bonding-curve transfers
+            ≥ 0.1% supply → large buyers, top-10 share, creator share, sniper share (≤ 3 slots), bundle share (creation slot), and large-transfer count.
           </li>
           <li>
-            Model: L2 logistic regression (λ = 10), refit on all {R.crowd.splits.dev + R.crowd.splits.test + R.crowd.splits.confirm} graduations; coefficients
-            in <C>src/lib/crowd-model.json</C>.
-          </li>
-          <li>
-            Features never change after graduation, so each mint is computed once and cached forever in <C>wump_crowd_features</C>.
+            <strong className="text-fg">Model</strong>: L2 logistic regression (λ = 10, n = {R.crowd.splits.dev + R.crowd.splits.test + R.crowd.splits.confirm}
+            ) in <C>src/lib/crowd-model.json</C>. Computed once per mint and cached forever in <C>wump_crowd_features</C>.
           </li>
         </ul>
         <p>
-          Tested on {c2.n} held-out graduations: Brier score {(c2.bss * 100).toFixed(0)}% better than the base rate (AUC {c2.auc.toFixed(2)}); confirmed on{" "}
-          {R.crowd.confirm.n} later graduations. Caveat: ~8 days of data from one launchpad. Not in the POD feed → &ldquo;no data&rdquo;.
+          Validated on {c2.n} held-out graduates (BSS +{(c2.bss * 100).toFixed(1)}%, AUC {c2.auc.toFixed(2)}) and confirmed on {R.crowd.confirm.n} later
+          graduates (BSS +{(R.crowd.confirm.bss * 100).toFixed(1)}%, AUC {R.crowd.confirm.auc.toFixed(2)}). Not in the POD feed → &ldquo;no data&rdquo;.
         </p>
       </Section>
 
-      <Section id="holders" title="How these holders exited before (descriptive)">
+      <Section id="data" title="CoinGecko API & data sources">
         <p>
-          From CoinGecko <C>top_holders</C> (with PnL details) and each wallet&apos;s <C>/onchain/wallets/&#123;addr&#125;/pnl</C>: how many profiled top
-          holders are underwater versus their own cost basis, the median cost basis versus price, and each wallet&apos;s median sell/buy multiple on its other
-          tokens. CEX/LP rows without a cost basis and program-owned accounts (Helius <C>getMultipleAccounts</C>) are filtered out.
+          <strong className="text-fg">CoinGecko API</strong> powers live market stats, pool liquidity, candlestick charts, pool-link resolution, and both
+          upstream outcome labels (HitShit KOL <C>time_to_peak</C> and POD graduation <C>p0</C> / 1 h hold prices).
         </p>
-        <p>
-          These are facts about the past. Wump does not turn them into price levels: that was tested and failed (below).
-        </p>
-      </Section>
-
-      <Section id="tested" title="What was tested and failed">
-        <ul className="list-disc space-y-1.5 pl-5">
-          <li>
-            <strong className="text-fg">Whale exit levels</strong> (&ldquo;holders usually sell at their entry × habit multiple&rdquo;): 10 variants, all below
-            random zones of equal width on {R.whale.test[0].n} held-out pump.fun tokens (best {Math.max(...R.whale.test.filter((r) => r.id !== "V7").map((r) => r.lift)).toFixed(2)}×).
-          </li>
-          <li>
-            <strong className="text-fg">Whale time windows (V7)</strong>: beat random windows but lost to a naive &ldquo;right after the snapshot&rdquo; window.
-            Not used.
-          </li>
-          <li>
-            <strong className="text-fg">Per-KOL peak size</strong>: worse than the all-KOL median. Not shown.
-          </li>
-          <li>
-            <strong className="text-fg">First-round methods</strong> (per-KOL IQR windows, age × mcap cohort odds): no edge; replaced by K3 and C2.
-          </li>
-        </ul>
-      </Section>
-
-      <Section id="data" title="Data sources">
-        <ul className="list-disc space-y-1.5 pl-5">
-          <li>
-            <strong className="text-fg">CoinGecko API</strong> (on-chain endpoints): token, pools, OHLCV, top holders, wallet PnL. See table below.
-          </li>
-          <li>
-            <strong className="text-fg">HitShit</strong> KOL dataset: public posts from Telegram KOL channels with 24 h outcomes per call (time to peak). Read
-            only.
-          </li>
-          <li>
-            <strong className="text-fg">POD</strong> pump.fun graduation feed (<C>pod_graduations</C>): graduation time, price, time to graduate, curve. Read
-            only.
-          </li>
-          <li>
-            <strong className="text-fg">Helius</strong> (Solana RPC): <C>getTransactionsForAddress</C> for C2 features, DAS <C>getAsset</C> for metadata and
-            logos, <C>getMultipleAccounts</C> to drop program-owned holders.
-          </li>
-        </ul>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="text-[11px] uppercase tracking-wider text-mute">
               <tr>
                 <th className="py-2 pr-3">CoinGecko endpoint</th>
-                <th className="py-2 pr-3">Used for</th>
+                <th className="py-2 pr-3">What it powers</th>
                 <th className="py-2 pr-3">Credits</th>
               </tr>
             </thead>
             <tbody className="text-fg/90">
               {[
-                ["/onchain/networks/solana/tokens/{mint}?include=top_pools", "price, mcap, liquidity, best pool", "1"],
-                ["/onchain/networks/solana/tokens/{mint}/top_holders", "top 40 holders + cost basis", "1"],
-                ["/onchain/networks/solana/tokens/{mint}/top_traders", "fallback when holders are mostly CEX/LP", "0–1"],
-                ["/onchain/wallets/{addr}/pnl", "each holder's past exit multiples (cached 7 d)", "0–22"],
-                ["/onchain/networks/solana/pools/{pool}/ohlcv/{tf}", "price candles for the chart", "1"],
+                ["/onchain/networks/solana/tokens/{mint}?include=top_pools", "Live price, mcap, liquidity, 24h vol, top pool & DEX", "1"],
+                ["/onchain/networks/solana/pools/{pool}/ohlcv/{tf}", "Token price chart candles + K3/C2 historical outcome scoring", "1"],
+                ["/onchain/networks/solana/pools/{pool}", "Resolves pasted DexScreener / GeckoTerminal pool URLs", "0–1"],
+                ["/key", "Monthly credit tracking and 80k budget guard", "0"],
               ].map(([e, u, c]) => (
                 <tr key={e} className="border-t border-line/60">
                   <td className="num py-1.5 pr-3">{e}</td>
@@ -199,6 +145,16 @@ export default function DocsPage() {
             </tbody>
           </table>
         </div>
+        <ul className="list-disc space-y-1 pl-5 text-xs">
+          <li>
+            <strong className="text-fg">Helius (Solana RPC)</strong>: <C>getTransactionsForAddress</C> for C2 pre-graduation curve transfers; DAS{" "}
+            <C>getAsset</C> for token metadata and logos.
+          </li>
+          <li>
+            <strong className="text-fg">HitShit &amp; POD</strong> (read-only Supabase): public Telegram KOL calls + CoinGecko-scored 24 h outcomes;
+            pump.fun graduations + CoinGecko 1 h hold labels.
+          </li>
+        </ul>
       </Section>
 
       <Section id="credits" title="Credits per token">
@@ -209,59 +165,55 @@ export default function DocsPage() {
                 <th className="py-2 pr-3">Part</th>
                 <th className="py-2 pr-3">CoinGecko</th>
                 <th className="py-2 pr-3">Helius</th>
-                <th className="py-2 pr-3">Supabase</th>
+                <th className="py-2 pr-3">Cache</th>
               </tr>
             </thead>
             <tbody className="text-fg/90">
               <tr className="border-t border-line/60">
+                <td className="py-1.5 pr-3">Live market stats &amp; OHLCV chart</td>
+                <td className="num py-1.5 pr-3">2</td>
+                <td className="num py-1.5 pr-3">1 (DAS)</td>
+                <td className="py-1.5 pr-3 text-mute">20 min</td>
+              </tr>
+              <tr className="border-t border-line/60">
                 <td className="py-1.5 pr-3">Caller windows (K3)</td>
                 <td className="num py-1.5 pr-3">0</td>
                 <td className="num py-1.5 pr-3">0</td>
-                <td className="py-1.5 pr-3 text-mute">2 small reads</td>
+                <td className="py-1.5 pr-3 text-mute">in-DB (1 h refresh)</td>
               </tr>
               <tr className="border-t border-line/60">
                 <td className="py-1.5 pr-3">Hold odds (C2)</td>
                 <td className="num py-1.5 pr-3">0</td>
-                <td className="num py-1.5 pr-3">≈ 69 once per graduate</td>
+                <td className="num py-1.5 pr-3">≈ 69 once</td>
                 <td className="py-1.5 pr-3 text-mute">cached forever</td>
-              </tr>
-              <tr className="border-t border-line/60">
-                <td className="py-1.5 pr-3">Token, chart &amp; holders</td>
-                <td className="num py-1.5 pr-3">3–26</td>
-                <td className="num py-1.5 pr-3">2</td>
-                <td className="py-1.5 pr-3 text-mute">page cached 20 min</td>
               </tr>
             </tbody>
           </table>
         </div>
-        <p>A global budget guard refuses uncached CoinGecko calls above the project cap; per-IP rate limits protect the free service.</p>
+        <p>A global budget guard caps CoinGecko calls at 80,000 credits; per-IP rate limits keep the service free for everyone.</p>
       </Section>
 
       <Section id="mcp" title="Free MCP endpoint">
         <p>
-          <C>/api/mcp</C> speaks MCP over Streamable HTTP (JSON-RPC 2.0, read-only). One tool, <C>token_report(mint)</C>, returns the caller windows, hold
-          odds bucket and holder facts as JSON. No key or wallet; 15 uncached reports and 60 total calls per hour per IP.
+          <C>/api/mcp</C> speaks MCP over Streamable HTTP (JSON-RPC 2.0, read-only). Tool <C>token_report(mint)</C> returns live CoinGecko market stats,
+          K3 caller windows, and C2 hold odds as JSON. Free, no key, 15 uncached / 60 total calls per hour per IP.
         </p>
         <pre className="num overflow-x-auto rounded-xl border border-line bg-bg/70 p-3 text-[12px] text-fg">{MCP_EXAMPLE}</pre>
       </Section>
 
       <Section id="faq" title="FAQ">
         <p>
-          <strong className="text-fg">Is this financial advice?</strong> No. These are tested patterns from the past with known error rates.
+          <strong className="text-fg">Is this financial advice?</strong> No. These are tested past patterns with published error rates.
         </p>
         <p>
-          <strong className="text-fg">Why are windows so wide?</strong> Peak times vary a lot. The test showed that placing the window per caller beats a
-          generic window of the same width; it did not show precise timing.
+          <strong className="text-fg">Why are caller windows wide?</strong> Peak times vary a lot. The test proved per-caller placement beats a generic
+          window, not minute-level precision.
         </p>
         <p>
-          <strong className="text-fg">Why &ldquo;no data&rdquo; for hold odds?</strong> The model only covers pump.fun graduates captured by the POD feed.
+          <strong className="text-fg">Why &ldquo;no data&rdquo; for hold odds?</strong> C2 only covers pump.fun graduates in the POD feed.
         </p>
         <p>
-          <strong className="text-fg">Privacy?</strong> No logins, cookies or wallets. IPs are hashed (SHA-256) for rate limiting only.
-        </p>
-        <p>
-          <strong className="text-fg">Built on?</strong> HitShit (KOL outcomes) and POD (pump.fun graduations), both built during this hackathon. New in
-          Wump: the pre-registered research, K3 windows, C2 odds with Helius features, the token page, share card and MCP.
+          <strong className="text-fg">Privacy?</strong> No logins, cookies, or wallets. IPs are SHA-256 hashed for rate limiting only.
         </p>
       </Section>
     </div>

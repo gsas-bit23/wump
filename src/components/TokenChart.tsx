@@ -14,7 +14,7 @@ import {
 } from "lightweight-charts";
 import CgBadge from "./CgBadge";
 import { fmtWindow } from "@/lib/format";
-import type { KolCallSignal, SellMap } from "@/lib/types";
+import type { KolCallSignal, TokenReport } from "@/lib/types";
 
 function fmtAxisPrice(p: number): string {
   if (!Number.isFinite(p) || p <= 0) return "";
@@ -26,11 +26,17 @@ function fmtAxisPrice(p: number): string {
 
 const MAX_FUTURE_STEPS = 160;
 
-/** Price candles + the selected caller's past-peak window as a shaded band (timing only, no price levels). */
-export default function TokenChart({ map, focus }: { map: SellMap; focus: KolCallSignal | null }) {
+/** CoinGecko OHLCV candles + the selected caller's past-peak window as a shaded band (timing only). */
+export default function TokenChart({
+  report,
+  focus,
+}: {
+  report: TokenReport;
+  focus: KolCallSignal | null;
+}) {
   const boxRef = useRef<HTMLDivElement>(null);
-  const bars = map.candles.bars;
-  const signals = map.kols.signals;
+  const bars = report.candles.bars;
+  const signals = report.kols.signals;
 
   useEffect(() => {
     if (!boxRef.current || !bars.length) return;
@@ -90,7 +96,9 @@ export default function TokenChart({ map, focus }: { map: SellMap; focus: KolCal
     // Extend the time axis with empty slots when the focused window runs past the last candle
     const future: number[] = [];
     if (focus && focus.windowEndSec > lastT && focus.windowStartSec - lastT < step * MAX_FUTURE_STEPS) {
-      for (let t = lastT + step; t <= focus.windowEndSec + step && future.length < MAX_FUTURE_STEPS; t += step) future.push(t);
+      for (let t = lastT + step; t <= focus.windowEndSec + step && future.length < MAX_FUTURE_STEPS; t += step) {
+        future.push(t);
+      }
     }
 
     candles.setData([
@@ -151,7 +159,9 @@ export default function TokenChart({ map, focus }: { map: SellMap; focus: KolCal
   }, [bars, signals, focus]);
 
   const outOfRange =
-    focus && bars.length > 0 && (focus.windowEndSec < bars[0][0] || focus.windowStartSec - bars[bars.length - 1][0] > 86400 * 2);
+    focus &&
+    bars.length > 0 &&
+    (focus.windowEndSec < bars[0][0] || focus.windowStartSec - bars[bars.length - 1][0] > 86400 * 2);
 
   return (
     <section className="card overflow-hidden p-4 sm:p-5">
@@ -160,8 +170,8 @@ export default function TokenChart({ map, focus }: { map: SellMap; focus: KolCal
           <h2 className="text-sm font-bold uppercase tracking-wider text-fg">Price &amp; caller window</h2>
           {bars.length > 0 && (
             <span className="num rounded-full border border-line bg-panel2 px-2.5 py-0.5 text-[11px] text-mute">
-              {map.candles.aggregate}
-              {map.candles.timeframe === "minute" ? "m" : map.candles.timeframe === "hour" ? "h" : "d"} candles
+              {report.candles.aggregate}
+              {report.candles.timeframe === "minute" ? "m" : report.candles.timeframe === "hour" ? "h" : "d"} candles
             </span>
           )}
         </div>

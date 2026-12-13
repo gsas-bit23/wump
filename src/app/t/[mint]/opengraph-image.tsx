@@ -1,8 +1,9 @@
 import { ImageResponse } from "next/og";
 import { supaSelect } from "@/lib/db";
 import { fmtPrice, fmtWindow, ipfsGateway, isMint, sym } from "@/lib/format";
+import { TOKEN_REPORT_SCHEMA_VERSION } from "@/lib/token-report";
 import { buildVerdict } from "@/lib/verdict";
-import type { SellMap } from "@/lib/types";
+import type { TokenReport } from "@/lib/types";
 
 export const alt = "wump: when callers usually dump, and will it hold";
 
@@ -43,27 +44,27 @@ async function fetchLogoDataUri(rawImg: string | null | undefined): Promise<stri
 export default async function Image({ params }: { params: Promise<{ mint: string }> }) {
   const { mint } = await params;
   const rows = isMint(mint)
-    ? await supaSelect<{ payload: SellMap }>(
+    ? await supaSelect<{ payload: TokenReport }>(
         `wump_maps?mint=eq.${encodeURIComponent(mint)}&select=payload&limit=1`,
         60,
       ).catch(() => [])
     : [];
 
   const payload = rows[0]?.payload ?? null;
-  const map = payload?.schemaVersion === 2 ? payload : null;
-  const symbol = sym(map?.token.symbol ?? mint.slice(0, 6));
-  const priceStr = map?.token.priceUsd ? fmtPrice(map.token.priceUsd) : "";
-  const verdict = map
-    ? buildVerdict({ kols: map.kols, crowd: map.crowd, history: map.whales.history }).verdict
+  const report = payload?.schemaVersion === TOKEN_REPORT_SCHEMA_VERSION ? payload : null;
+  const symbol = sym(report?.token.symbol ?? mint.slice(0, 6));
+  const priceStr = report?.token.priceUsd ? fmtPrice(report.token.priceUsd) : "";
+  const verdict = report
+    ? buildVerdict({ kols: report.kols, crowd: report.crowd }).verdict
     : "Paste any Solana token on wump: see when the callers who posted it usually saw their calls peak, and whether fresh graduates tend to hold.";
-  const head = map?.kols.headline ?? null;
+  const head = report?.kols.headline ?? null;
   const win = head
     ? { s: head.windowStartMin, e: head.windowEndMin, who: head.source === "kol" ? head.displayName : "all tracked callers" }
-    : map?.kols.pooledWindow
-      ? { s: map.kols.pooledWindow.startMin, e: map.kols.pooledWindow.endMin, who: "all tracked callers" }
+    : report?.kols.pooledWindow
+      ? { s: report.kols.pooledWindow.startMin, e: report.kols.pooledWindow.endMin, who: "all tracked callers" }
       : null;
-  const hold = map?.crowd.bucket ? HOLD[map.crowd.bucket] : null;
-  const logoUrl = await fetchLogoDataUri(map?.token.image);
+  const hold = report?.crowd.bucket ? HOLD[report.crowd.bucket] : null;
+  const logoUrl = await fetchLogoDataUri(report?.token.image);
 
   return new ImageResponse(
     (

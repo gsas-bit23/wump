@@ -4,6 +4,7 @@ import WumpMascot, { TokenLogo } from "@/components/WumpMascot";
 import CgBadge from "@/components/CgBadge";
 import { supaSelect } from "@/lib/db";
 import { fmtPrice } from "@/lib/format";
+import { TOKEN_REPORT_SCHEMA_VERSION } from "@/lib/token-report";
 import R from "@/data/method-results.json";
 
 export const dynamic = "force-dynamic";
@@ -20,37 +21,37 @@ interface SampleCard {
 
 const FALLBACK_SAMPLES: SampleCard[] = [
   {
-    mint: "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump",
-    symbol: "Fartcoin",
-    name: "Fartcoin",
-    tag: "Mid-cap",
+    mint: "GW7rmNW8sKYTAcdDGLjKKo3g5dx94VZCLmcK9wfQ3pix",
+    symbol: "PIXIE",
+    name: "Pixie",
+    tag: "KOL called",
     image: null,
     priceUsd: null,
     verdict: "Tap to see caller windows",
+  },
+  {
+    mint: "FxBFT1ZkhUBpimBhj7rxNyJkxA68wxKQin5Cr4zVpump",
+    symbol: "MMM",
+    name: "Fresh grad",
+    tag: "Fresh grad",
+    image: null,
+    priceUsd: null,
+    verdict: "Tap to see hold odds",
+  },
+  {
+    mint: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+    symbol: "JUP",
+    name: "Jupiter",
+    tag: "Mid-cap",
+    image: null,
+    priceUsd: null,
+    verdict: "Tap to see live chart & stats",
   },
   {
     mint: "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr",
     symbol: "POPCAT",
     name: "Popcat",
     tag: "Memecoin",
-    image: null,
-    priceUsd: null,
-    verdict: "Tap to see caller windows",
-  },
-  {
-    mint: "AejoXuZM4ATs1bv2wk8iKiBUKNoBnxnnS4bzUDPxpump",
-    symbol: "KOL-Shilled",
-    name: "Recent KOL call",
-    tag: "KOL shilled",
-    image: null,
-    priceUsd: null,
-    verdict: "Tap to see caller windows",
-  },
-  {
-    mint: "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
-    symbol: "WIF",
-    name: "dogwifhat",
-    tag: "Mid-cap",
     image: null,
     priceUsd: null,
     verdict: "Tap to see caller windows",
@@ -76,8 +77,8 @@ async function getHomeData(): Promise<{ samples: SampleCard[] }> {
     ).catch(() => []),
   ]);
 
-  // only show verdicts written by the current engine (schema 2: K3 + C2 + descriptive holders)
-  const mapByMint = new Map(mapRows.map((m) => [m.mint, m.sv === "2" ? m : { ...m, verdict: null }]));
+  const currentSv = String(TOKEN_REPORT_SCHEMA_VERSION);
+  const mapByMint = new Map(mapRows.map((m) => [m.mint, m.sv === currentSv ? m : { ...m, verdict: null }]));
   const featured = kvRows[0]?.v?.samples;
 
   let samples: SampleCard[];
@@ -91,7 +92,7 @@ async function getHomeData(): Promise<{ samples: SampleCard[] }> {
         tag: f.tag,
         image: m?.image ?? null,
         priceUsd: m?.price_usd ?? null,
-        verdict: m?.verdict ?? "Tap to see caller windows",
+        verdict: m?.verdict ?? "Tap to see caller windows & hold odds",
       };
     });
   } else {
@@ -115,8 +116,8 @@ async function getHomeData(): Promise<{ samples: SampleCard[] }> {
 
 export default async function HomePage() {
   const { samples } = await getHomeData();
-  const k3 = R.kol.test.find((r) => r.id === "K3")!;
-  const c2 = R.crowd.test.find((r) => r.id === "C2")!;
+  const k3 = R.kol.test;
+  const c2 = R.crowd.test;
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col items-center py-6 sm:py-12">
@@ -127,7 +128,7 @@ export default async function HomePage() {
         </h1>
         <p className="mt-2 max-w-xl text-xl font-extrabold text-fg sm:text-2xl">Know when callers dump.</p>
         <p className="mt-1.5 max-w-lg text-sm text-mute">
-          Paste a Solana token. See when the KOLs who called it usually peaked, and if a fresh pump.fun graduate tends to hold.
+          Paste a Solana token. See when the callers who posted it usually peaked, and whether a fresh pump.fun graduate tends to hold.
         </p>
       </div>
 
@@ -193,7 +194,7 @@ export default async function HomePage() {
         <span className="flex items-center gap-2">
           <span className="inline-block h-2 w-2 rounded-full bg-lime live-dot" />
           <span className="font-bold text-fg">Pre-registered, tested twice on held-out data.</span>
-          <span className="text-mute">Whale exit levels failed, so they are shown as history only.</span>
+          <span className="text-mute">Caller timing (K3) + graduation hold odds (C2).</span>
         </span>
         <span className="font-bold text-lime">/accuracy →</span>
       </Link>

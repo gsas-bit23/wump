@@ -1,19 +1,18 @@
 import { HOLD_LABEL } from "./crowd.ts";
 import { fmtWindow } from "./format.ts";
-import type { CrowdHold, HolderHistory, KolSummary } from "./types.ts";
+import type { CrowdHold, KolSummary } from "./types.ts";
 
 export interface VerdictInput {
   kols: KolSummary;
   crowd: CrowdHold;
-  history: HolderHistory;
 }
 
-/** Claims allowed by the pre-registered results only: KOL timing (K3), hold odds bucket (C2), descriptive holder fact. */
+/** Claims allowed by the pre-registered results only: KOL timing (K3) and hold odds bucket (C2). */
 export function buildVerdict(input: VerdictInput): {
   verdict: string;
-  parts: { kol: string | null; crowd: string | null; whale: string | null };
+  parts: { kol: string | null; crowd: string | null };
 } {
-  const { kols, crowd, history } = input;
+  const { kols, crowd } = input;
 
   let kolPart: string | null = null;
   const h = kols.headline;
@@ -30,14 +29,9 @@ export function buildVerdict(input: VerdictInput): {
     crowdPart = `Hold odds at graduation: ${HOLD_LABEL[crowd.bucket]}`;
   }
 
-  let whalePart: string | null = null;
-  if (history.profiled > 0) {
-    whalePart = `${history.underwaterCount} of ${history.profiled} top holders underwater`;
-  }
-
-  const pieces = [kolPart, crowdPart, whalePart].filter((x): x is string => Boolean(x));
+  const pieces = [kolPart, crowdPart].filter((x): x is string => Boolean(x));
   return {
-    verdict: pieces.length ? pieces.join(" · ") : "No tracked callers, graduation data or holder cost basis yet",
-    parts: { kol: kolPart, crowd: crowdPart, whale: whalePart },
+    verdict: pieces.length ? pieces.join(" · ") : "No tracked callers or pump.fun graduation data yet",
+    parts: { kol: kolPart, crowd: crowdPart },
   };
 }
