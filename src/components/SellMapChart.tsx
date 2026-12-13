@@ -142,10 +142,10 @@ export default function SellMapChart({ map }: { map: SellMap }) {
       })),
     );
 
-    // Draw horizontal whale sell walls (center + soft upper/lower band bounds for heavy walls)
+    // Draw horizontal historical exit-habit clusters
     for (const w of visibleWalls) {
       const color = w.inSellZone ? "#ff3d9a" : w.supplyPct >= 6 ? "#ff9f43" : "#f6c235";
-      const pctTag = w.inSellZone ? "IN ZONE" : fmtPct(w.pctFromCurrent, 0);
+      const pctTag = w.inSellZone ? "AT/BELOW SPOT" : fmtPct(w.pctFromCurrent, 0);
       candleSeries.createPriceLine({
         price: w.centerPriceUsd,
         color,
@@ -156,7 +156,7 @@ export default function SellMapChart({ map }: { map: SellMap }) {
       });
     }
 
-    // Draw KOL call markers & projected dump-window peak markers
+    // Draw KOL call markers & typical past peak timing markers
     const firstT = clean[0]?.[0] ?? 0;
     const lastT = clean[clean.length - 1]?.[0] ?? 0;
     const stepSec = clean.length >= 2 ? Math.max(60, clean[1][0] - clean[0][0]) : 900;
@@ -195,7 +195,7 @@ export default function SellMapChart({ map }: { map: SellMap }) {
           position: "aboveBar",
           color: "#ff3d9a",
           shape: "arrowDown",
-          text: `Dump ~${k.medTimeToPeakMin}m`,
+          text: `Past med peak +${k.medTimeToPeakMin}m`,
         });
       }
     }
@@ -219,7 +219,7 @@ export default function SellMapChart({ map }: { map: SellMap }) {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-sm font-bold uppercase tracking-wider text-fg">
-            Sell Map
+            Historical Exit-Habit Map
           </h2>
           {map.candles.bars.length > 0 && (
             <span className="num rounded-full border border-line bg-panel2 px-2.5 py-0.5 text-[11px] text-mute">
@@ -234,7 +234,7 @@ export default function SellMapChart({ map }: { map: SellMap }) {
           )}
           {activeKol && (
             <span className="rounded-full border border-pink/40 bg-pink/15 px-2.5 py-0.5 text-[11px] font-semibold text-pink">
-              KOL dump window {activeKol.windowStatus}: @{activeKol.channel} ({fmtDurMin(activeKol.medTimeToPeakMin)})
+              KOL past-call pattern (@{activeKol.channel}): median peak {fmtDurMin(activeKol.medTimeToPeakMin)}
             </span>
           )}
         </div>
@@ -249,32 +249,32 @@ export default function SellMapChart({ map }: { map: SellMap }) {
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-mute">
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block h-0.5 w-4 border-t-2 border-dashed border-gold" />
-              Upcoming whale wall
+              Past exit-habit cluster (above spot)
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block h-0.5 w-4 bg-pink" />
-              Already in sell zone
+              Past exit-habit cluster (at/below spot)
             </span>
             {kolSignals.length > 0 && (
               <span className="inline-flex items-center gap-1.5">
                 <span className="inline-block h-2 w-2 rounded-full bg-cyan" />
-                KOL call &amp; predicted dump peak
+                KOL call &amp; typical past peak timing
               </span>
             )}
           </div>
         </div>
       ) : (
         <div className="rounded-xl border border-line/70 bg-bg/60 p-4 text-sm text-mute">
-          No OHLCV candle history returned for this pool yet. Whale sell walls are plotted in the ladder below.
+          No OHLCV candle history returned for this pool yet. Historical exit-habit clusters are listed below.
         </div>
       )}
 
-      {/* Compact Sell-Wall Ladder */}
+      {/* Compact Historical Exit-Habit Ladder */}
       {walls.length > 0 && (
         <div className="mt-4 border-t border-line/70 pt-4">
           <div className="mb-2 flex items-center justify-between text-xs text-mute">
             <span className="font-semibold uppercase tracking-wider text-fg">
-              Clustered Whale Sell Walls ({walls.length})
+              Historical Exit-Habit Clusters ({walls.length})
             </span>
             <span className="num">
               Current: <strong className="text-fg">{fmtPrice(currentPrice)}</strong>
@@ -311,7 +311,7 @@ export default function SellMapChart({ map }: { map: SellMap }) {
                             : "bg-gold/20 text-gold"
                         }`}
                       >
-                        {w.inSellZone ? "IN SELL ZONE" : fmtPct(w.pctFromCurrent, 0)}
+                        {w.inSellZone ? "AT/BELOW SPOT" : fmtPct(w.pctFromCurrent, 0)}
                       </span>
                     </div>
                     <div className="relative mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs text-mute">
@@ -325,7 +325,7 @@ export default function SellMapChart({ map }: { map: SellMap }) {
                     </div>
                     {w.liquidityRatio != null && (
                       <div className="relative mt-1 text-[11px] text-mute">
-                        Wall size vs pool liquidity:{" "}
+                        Cluster value vs pool liquidity:{" "}
                         <span
                           className={`num font-semibold ${
                             w.liquidityRatio >= 0.5 ? "text-pink" : "text-fg"

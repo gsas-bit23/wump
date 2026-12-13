@@ -249,9 +249,10 @@ test("buildVerdict composes concise multi-layer sentence", () => {
       p75Ret: 0.1,
     },
   });
-  assert.match(res.verdict, /Big whale wall at \+38%/);
-  assert.match(res.verdict, /KOLs usually dump in ~40 min/);
-  assert.match(res.verdict, /28% of similar grads held/);
+  assert.match(res.verdict, /Top holders' past exits cluster at ~3\.10x their entry \(\+38% from here, 14\.0% supply\)/);
+  assert.match(res.verdict, /KOL past-call pattern: median peak ~40 min/);
+  assert.match(res.verdict, /28% of similar past grads held/);
+  assert.match(res.verdict, /historical pattern, not a forecast/);
 });
 
 test("budget guard enforces 80k cap", () => {

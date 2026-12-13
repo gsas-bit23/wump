@@ -1,9 +1,10 @@
 import { ImageResponse } from "next/og";
 import { supaSelect } from "@/lib/db";
 import { fmtPct, fmtPrice, fmtSupplyPct, ipfsGateway, isMint, sym } from "@/lib/format";
+import { buildVerdict } from "@/lib/verdict";
 import type { SellMap } from "@/lib/types";
 
-export const alt = "Wump Solana sell map";
+export const alt = "Wump Solana holder exit-habit history";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -43,7 +44,15 @@ export default async function Image({ params }: { params: Promise<{ mint: string
   const map = rows[0]?.payload ?? null;
   const symbol = sym(map?.token.symbol ?? mint.slice(0, 6));
   const priceStr = map?.token.priceUsd ? fmtPrice(map.token.priceUsd) : "";
-  const verdict = map?.verdict ?? "Paste any Solana token on wump to see who dumps, and where.";
+  const verdict = map
+    ? buildVerdict({
+        nextWall: map.whales.nextWall,
+        inSellZoneSupplyPct: map.whales.inSellZoneSupplyPct,
+        analyzedWhales: map.whales.analyzedCount,
+        kols: map.kols,
+        crowd: map.crowd,
+      }).verdict
+    : "Paste any Solana token on wump to inspect past exit habits of today's top holders. Historical — not a prediction.";
   const walls = (map?.whales.walls ?? []).slice(0, 4);
   const maxSupply = Math.max(10, ...walls.map((w) => w.supplyPct));
   const logoUrl = await fetchLogoDataUri(map?.token.image);
@@ -68,7 +77,7 @@ export default async function Image({ params }: { params: Promise<{ mint: string
             <div style={{ fontSize: 54, fontWeight: 900, color: "#b8f53a", letterSpacing: -1 }}>
               wump
             </div>
-            <div style={{ fontSize: 24, color: "#8e9cc7" }}>see who dumps, and where</div>
+            <div style={{ fontSize: 24, color: "#8e9cc7" }}>past exit habits of top holders</div>
           </div>
           {priceStr ? (
             <div
@@ -138,10 +147,17 @@ export default async function Image({ params }: { params: Promise<{ mint: string
               }}
             >
               <div style={{ fontSize: 18, fontWeight: 800, color: "#b8f53a", letterSpacing: 2 }}>
-                SELL-MAP VERDICT
+                HISTORICAL PATTERN SUMMARY
               </div>
-              <div style={{ fontSize: 30, fontWeight: 800, lineHeight: 1.25, color: "#eef3ff" }}>
-                {verdict.slice(0, 125)}
+              <div
+                style={{
+                  fontSize: verdict.length > 160 ? 22 : verdict.length > 110 ? 25 : 28,
+                  fontWeight: 800,
+                  lineHeight: 1.25,
+                  color: "#eef3ff",
+                }}
+              >
+                {verdict.slice(0, 230)}
               </div>
             </div>
           </div>
@@ -160,7 +176,7 @@ export default async function Image({ params }: { params: Promise<{ mint: string
             }}
           >
             <div style={{ fontSize: 18, fontWeight: 800, color: "#f6c235", letterSpacing: 1.5 }}>
-              WHALE SELL WALLS
+              HISTORICAL EXIT CLUSTERS
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 12, flex: 1, justifyContent: "center" }}>
@@ -175,7 +191,7 @@ export default async function Image({ params }: { params: Promise<{ mint: string
                         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 20, fontWeight: 700 }}>
                           <span style={{ color: "#eef3ff" }}>{fmtPrice(w.centerPriceUsd)}</span>
                           <span style={{ color: barColor }}>
-                            {`${fmtSupplyPct(w.supplyPct)} · ${w.inSellZone ? "IN ZONE" : fmtPct(w.pctFromCurrent, 0)}`}
+                            {`${fmtSupplyPct(w.supplyPct)} · ${w.inSellZone ? "AT/BELOW SPOT" : fmtPct(w.pctFromCurrent, 0)}`}
                           </span>
                         </div>
                         <div style={{ width: "100%", height: 14, background: "#0c1327", borderRadius: 8, display: "flex", overflow: "hidden" }}>
@@ -186,7 +202,7 @@ export default async function Image({ params }: { params: Promise<{ mint: string
                   })
               ) : (
                 <div style={{ fontSize: 22, color: "#8e9cc7" }}>
-                  Top holder cost-basis walls mapped on-demand
+                  Past exit multiples of today&apos;s top holders mapped on-demand
                 </div>
               )}
             </div>
@@ -209,7 +225,7 @@ export default async function Image({ params }: { params: Promise<{ mint: string
             color: "#8e9cc7",
           }}
         >
-          <span>Data by Coingecko API · Solana via Helius</span>
+          <span>Historical — not a prediction · Data by Coingecko API · Solana via Helius</span>
           <span style={{ color: "#b8f53a", fontWeight: 700 }}>wump</span>
         </div>
       </div>

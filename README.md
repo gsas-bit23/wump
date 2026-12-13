@@ -1,8 +1,10 @@
-# wump — see who dumps, and where
+# wump — past exit habits of Solana's top holders
 
-**Wump** is a free Solana sell-wall forecast built for the Superteam **Long Tail** hackathon (**Analytics** track, CoinGecko API × Solana).
+**Wump** is a free Solana holder-history analytics tool built for the Superteam **Long Tail** hackathon (**Analytics** track, CoinGecko API × Solana).
 
-Paste any Solana token mint — or a pump.fun, DexScreener, GMGN, or GeckoTerminal link — and see the exact prices where its top holders usually take profit based on their **own past exit multiples**, overlaid on one candlestick chart with **KOL post-shill dump windows** and **pump.fun graduation crowd odds**.
+Paste any Solana token mint — or a pump.fun, DexScreener, GMGN, or GeckoTerminal link — to inspect **where today's top holders took profit on past tokens (their own history)**, overlaid on one candlestick chart with **KOL past-call patterns** and **pump.fun graduation history**.
+
+> **Historical — not a prediction or financial advice.** Our first reproducible backtest (`/accuracy`) found **no edge vs random so far** (habit-cluster sell-vol `0.85x` vs random, KOL timing `1.00x`, crowd BSS `+1.1%`). We treat all outputs as descriptive historical context while testing better methods.
 
 > **Data by [Coingecko API](https://www.coingecko.com/en/api)** · Free for everyone · No wallet required · Open read-only MCP endpoint
 
@@ -12,7 +14,7 @@ Paste any Solana token mint — or a pump.fun, DexScreener, GMGN, or GeckoTermin
 
 ## Screenshots (Real Solana Tokens)
 
-| Live Sell Map (`$PUNCH` — all 3 layers) | Dynamic Share Card (`/t/[mint]/opengraph-image`) |
+| Live Holder History (`$PUNCH` — all 3 layers) | Dynamic Share Card (`/t/[mint]/opengraph-image`) |
 |---|---|
 | ![Wump Token Sell Map](docs/screenshots/token-desktop.png) | ![Wump Share Card](docs/screenshots/share-card.png) |
 
@@ -24,23 +26,23 @@ Paste any Solana token mint — or a pump.fun, DexScreener, GMGN, or GeckoTermin
 
 ## How It Works
 
-1. **Whale Habitual Exit Levels (Lead Signal)**
+1. **Past Exit Habits of Today's Top Holders (Lead Layer)**
    - Pulls the top 40 holders with cost-basis details (`top_holders?holders=40&include_pnl_details=true`). Rows with `average_buy_price_usd = null` (CEX hot wallets, LP pools, treasuries) are filtered out. On CEX-heavy mid-caps with `< 6` PnL-tracked holders, active holding traders from `top_traders?sort=unrealized_pnl_usd_desc` supplement the list.
    - Calls Helius Solana RPC `getMultipleAccounts` in a single batch to drop non-EOA program vaults, PDAs, and AMM escrows.
-   - Profiles each remaining whale via CoinGecko `/onchain/wallets/{addr}/pnl?networks=solana&sort=total_buy_usd_desc&per_page=100` (sorting by buy USD eliminates winner-selection bias). Stablecoins, SOL/LSTs, and the queried token mint itself are excluded.
+   - Profiles each remaining holder via CoinGecko `/onchain/wallets/{addr}/pnl?networks=solana&sort=total_buy_usd_desc&per_page=100` (sorting by buy USD eliminates winner-selection bias). Stablecoins, SOL/LSTs, and the queried token mint itself are excluded.
    - Computes each wallet's median profitable take-profit multiple (`average_sell_price_usd / average_buy_price_usd` on closed exits `≥ 1.05x`), plus overall exit median and "rides to zero" rate. Wallets with `< 3` profitable exits shrink via Empirical Bayes toward the observed population prior across all cached wallets. Wallet habits are cached 7 days in Supabase (`wump_wallet_habits`).
-   - Projects each whale's sell level (`avg_buy_price_usd × habit_multiple`), flags levels already below spot price as **`IN SELL ZONE`**, and clusters the rest in USD-weighted log-price space into 3–5 sell walls compared against pool liquidity.
+   - Maps each holder's entry cost × past median profit multiple (`avg_buy_price_usd × habit_multiple`), flags levels already at or below spot as **`AT/BELOW SPOT`**, and groups the rest in USD-weighted log-price space into 3–5 historical clusters compared against pool liquidity.
 
-2. **KOL Dump Windows (Supporting Signal)**
+2. **KOL Past-Call Pattern (Supporting Layer)**
    - Reads tracked calls from our public-Telegram dataset (`kols`, `shills`, `outcomes` — 493 channels, 87,000+ calls, 19,088 scored 24h outcomes).
-   - Computes each caller's historical p25 / median / p75 `time_to_peak_min`, median peak return, and median 24h drop (materialized in `wump_kol_timing`, shrinking to the global prior of 45 min / +36.8% peak / -45.1% 24h when `n < 10`) and plots call & dump-peak markers on the chart.
+   - Computes each caller's historical p25 / median / p75 `time_to_peak_min`, median peak return, and median 24h return (materialized in `wump_kol_timing`, shrinking to the global prior of 45 min / +36.8% peak / -45.1% 24h when `n < 10`) and plots call timestamps & typical past peak timing markers on the chart.
 
-3. **Crowd Graduation Odds (Fresh pump.fun `<48h` Only)**
-   - Reads POD's on-chain verified `pod_graduations` study (2,275+ pump.fun graduates, materialized in `wump_crowd_odds`) bucketed by age (`0-1h`, `1-6h`, `6-48h`) × graduation market cap (`<30k`, `30k-60k`, `60k-150k`, `>150k`) to show the share of similar launches that held above graduation price.
+3. **Pump.fun Graduation History (Fresh `<48h` Only)**
+   - Reads POD's on-chain verified `pod_graduations` study (2,275+ pump.fun graduates, materialized in `wump_crowd_odds`) bucketed by age (`0-1h`, `1-6h`, `6-48h`) × graduation market cap (`<30k`, `30k-60k`, `60k-150k`, `>150k`) to show the historical share of similar launches that stayed above graduation price.
 
-4. **One-Line Template Verdict**
-   - Deterministic, zero-AI summary combining all active layers, e.g.:
-     > *"Whale wall at +31% (2.99% supply, ~1.25x habit) · KOLs usually dump in ~2h 32m around +39% · 7% of similar grads held"*
+4. **One-Line Historical Summary**
+   - Deterministic, zero-AI descriptive summary combining all active layers, e.g.:
+     > *"Top holders' past exits cluster at ~1.24x their entry (+17% from here, 2.99% supply) · KOL past-call pattern: median peak ~2h 32m around +39% · 7% of similar past grads held · historical pattern, not a forecast"*
 
 ---
 
@@ -72,14 +74,16 @@ All market, holder, wallet PnL, candle, and backtest trade data is powered by th
 
 ## Accuracy (`/accuracy`) — Real, Reproducible Backtest
 
-All metrics below come directly from Supabase (`wump_backtest_summary`, run `bt-2026-12-13-02-55`, SHA-256 `97f4edf932ca3b5bc1e9bf3b362fad07a0ddd0f94af309eb0faaa6d2be813019`) and are published live on `/accuracy` — **including where signal is flat or noisy**. Zero fabricated numbers.
+**So far: no edge vs random.** We're testing better methods; results will be published here and on `/accuracy`.
+
+All metrics below come directly from Supabase (`wump_backtest_summary`, run `bt-2026-12-13-02-55`, SHA-256 `97f4edf932ca3b5bc1e9bf3b362fad07a0ddd0f94af309eb0faaa6d2be813019`) and are published live on `/accuracy` as-is. Zero fabricated numbers.
 
 | Layer | Sample | Metric | Model | Baseline | Lift / Skill (95% CI) |
 |---|---|---|---|---|---|
-| **Whale Sell Walls** | **82** Solana tokens (430 scanned; 40 pump.fun grads, 30 KOL-shilled, 8 trending, 4 mid-caps; 110 in-range walls) | Post-T sell volume within `±5%` of in-range walls vs 20 random draws in same trade range | **22.6%** | 26.7% | **0.85x** `[0.71x, 0.99x]` |
-| **Whale Wall Reversals** | Same 82 tokens (`90.0%` wall touch rate) | Price stall/reversal (`-8%` pullback without `+12%` breakout in 3 bars) | **67.7%** | 68.5% | **0.99x** `[0.91x, 1.11x]` |
-| **KOL Dump Windows** | **7,636** out-of-sample calls (chronological 60/40 split over 19,088 scored outcomes) | Peak inside predicted `[p25, p75]` IQR window vs global IQR; median `\|time error\|` | **51.8%** (`44m` err) | 51.9% (`41m` err) | **1.00x** `[0.99x, 1.00x]` |
-| **Crowd Graduation Odds** | **915** out-of-sample pump.fun graduations (chronological 60/40 split over 2,275 grads) | Out-of-sample Brier score (lower is better); monotonic calibration across all 4 mcap buckets | **0.1904** | 0.1925 | **+1.1% BSS** (`<30k`: 27%/24%, `30–60k`: 25%/31%, `60–150k`: 40%/45%, `>150k`: 55%/57%) |
+| **Holder Exit-Habit Clusters** | **82** Solana tokens (430 scanned; 40 pump.fun grads, 30 KOL-shilled, 8 trending, 4 mid-caps; 110 in-range clusters) | Post-T sell volume within `±5%` of in-range clusters vs 20 random draws in same trade range | **22.6%** | 26.7% | **0.85x** `[0.71x, 0.99x]` |
+| **Habit-Cluster Reversals** | Same 82 tokens (`90.0%` touch rate) | Price stall/reversal (`-8%` pullback without `+12%` breakout in 3 bars) | **67.7%** | 68.5% | **0.99x** `[0.91x, 1.11x]` |
+| **KOL Past-Call Pattern** | **7,636** out-of-sample calls (chronological 60/40 split over 19,088 scored outcomes) | Peak inside historical `[p25, p75]` IQR window vs global IQR; median `\|time error\|` | **51.8%** (`44m` err) | 51.9% (`41m` err) | **1.00x** `[0.99x, 1.00x]` |
+| **Graduation History Calibration** | **915** out-of-sample pump.fun graduations (chronological 60/40 split over 2,275 grads) | Out-of-sample Brier score (lower is better); monotonic calibration across all 4 mcap buckets | **0.1904** | 0.1925 | **+1.1% BSS** (`<30k`: 27%/24%, `30–60k`: 25%/31%, `60–150k`: 40%/45%, `>150k`: 55%/57%) |
 
 Reproduce anytime via `npm run backtest` ([scripts/backtest.mjs](scripts/backtest.mjs)).
 
@@ -144,8 +148,8 @@ Wump builds on our two earlier prototypes from this same hackathon window (**Hit
   - Copied & adapted infrastructure patterns from POD: CoinGecko credit budget guard (`budget.ts`), Helius RPC wrapper (`helius.ts`), same-origin `/api/img` IPFS-fallback proxy, `CgBadge`, `lightweight-charts` candlestick integration, dark/neon theme tokens, and adapted mascot SVG.
 - **Brand new in Wump**:
   - **Whale Habit Engine** (`src/lib/whales.ts`): unbiased `total_buy_usd_desc` wallet profiling, stablecoin/SOL/target-mint exclusion, Empirical Bayes shrinkage to observed population prior, rides-to-zero tracking, and Helius `getMultipleAccounts` program-vault filtering.
-  - **Log-Space Sell-Wall Clustering**: USD-weighted agglomerative clustering separating `IN SELL ZONE` from upcoming walls + pool liquidity ratios.
-  - **KOL Dump-Window Forecast** (`src/lib/kol-timing.ts` + `wump_kol_timing` / `wump_kol_prior` views): shrunk p25/p50/p75 dump windows and chart markers.
-  - **Combined Sell Map, Template Verdict & Dynamic OG Share Card** (`src/app/t/[mint]/opengraph-image.tsx`).
+  - **Log-Space Exit-Habit Clustering**: USD-weighted agglomerative clustering separating at/below-spot from above-spot historical clusters + pool liquidity ratios.
+  - **KOL Past-Call Timing Summary** (`src/lib/kol-timing.ts` + `wump_kol_timing` / `wump_kol_prior` views): shrunk historical p25/p50/p75 time-to-peak summaries and chart markers.
+  - **Combined Holder-History Map, Descriptive Summary & Dynamic OG Share Card** (`src/app/t/[mint]/opengraph-image.tsx`).
   - **Reproducible 3-Layer Backtest Suite & `/accuracy` Page** (`scripts/backtest.mjs`).
   - **Free Read-Only MCP Server** (`src/app/api/mcp/route.ts`).

@@ -12,7 +12,7 @@ export default function NavHeader() {
               wump
             </span>
             <span className="hidden text-xs font-medium text-mute sm:inline">
-              see who dumps, and where
+              past exit habits of top holders
             </span>
           </div>
         </Link>

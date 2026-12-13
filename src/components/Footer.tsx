@@ -7,7 +7,7 @@ export default function Footer() {
       <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-3 px-4 py-5 text-xs text-mute sm:flex-row sm:items-center sm:px-6">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className="display text-base text-lime">wump</span>
-          <span>Free for everyone · Solana on-chain analytics · Not financial advice</span>
+          <span>Free for everyone · Historical on-chain patterns — not a prediction or financial advice</span>
         </div>
         <div className="flex flex-wrap items-center gap-4">
           <Link href="/accuracy" className="hover:text-fg">

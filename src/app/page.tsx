@@ -26,7 +26,7 @@ const FALLBACK_SAMPLES: SampleCard[] = [
     tag: "Mid-cap",
     image: null,
     priceUsd: null,
-    verdict: "Click to compute whale sell walls & KOL history",
+    verdict: "Click to inspect past exit habits & KOL history",
   },
   {
     mint: "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr",
@@ -35,7 +35,7 @@ const FALLBACK_SAMPLES: SampleCard[] = [
     tag: "Memecoin",
     image: null,
     priceUsd: null,
-    verdict: "Click to compute whale sell walls",
+    verdict: "Click to inspect top holders' past exit habits",
   },
   {
     mint: "AejoXuZM4ATs1bv2wk8iKiBUKNoBnxnnS4bzUDPxpump",
@@ -44,7 +44,7 @@ const FALLBACK_SAMPLES: SampleCard[] = [
     tag: "KOL shilled",
     image: null,
     priceUsd: null,
-    verdict: "Click to inspect whale walls + KOL dump windows",
+    verdict: "Click to inspect holder history + KOL past-call pattern",
   },
   {
     mint: "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
@@ -73,7 +73,7 @@ async function getHomeData(): Promise<{
       image: string | null;
       price_usd: number | null;
       verdict: string | null;
-    }>("wump_maps?select=mint,symbol,name,image,price_usd,verdict&order=computed_at.desc&limit=20", 30).catch(
+    }>("wump_maps?select=mint,symbol,name,image,price_usd,verdict&order=computed_at.desc&limit=20").catch(
       () => [],
     ),
     supaSelect<{ summary: BacktestSummary }>(
@@ -96,7 +96,7 @@ async function getHomeData(): Promise<{
         tag: f.tag,
         image: m?.image ?? null,
         priceUsd: m?.price_usd ?? null,
-        verdict: m?.verdict ?? "Click to view live sell map",
+        verdict: m?.verdict ?? "Click to view historical exit-habit map",
       };
     });
   } else {
@@ -130,10 +130,10 @@ export default async function HomePage() {
           <span className="text-lime">wump</span>
         </h1>
         <p className="mt-2 max-w-xl text-lg font-bold text-fg/90 sm:text-xl">
-          see who dumps, and where.
+          Past exit habits of today&apos;s top holders.
         </p>
         <p className="mt-1.5 max-w-lg text-sm text-mute">
-          Paste any Solana token. See the exact prices where its top holders usually take profit — plus KOL dump windows and pump.fun crowd odds.
+          Paste any Solana token to see where these wallets took profit on past tokens (their own history) — plus KOL past-call patterns and pump.fun graduation history. Historical — not a prediction.
         </p>
       </div>
 
@@ -150,7 +150,7 @@ export default async function HomePage() {
       <section className="mt-9 w-full">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-xs font-bold uppercase tracking-widest text-mute">
-            Try a live Solana sell map
+            Try a live holder-history map
           </h2>
           <span className="text-xs text-mute">Free · no wallet required</span>
         </div>
@@ -192,26 +192,26 @@ export default async function HomePage() {
       <div className="mt-8 grid w-full gap-3 sm:grid-cols-3">
         <div className="card-subtle px-4 py-3">
           <div className="text-xs font-extrabold uppercase tracking-wider text-gold">
-            1. Whale Walls
+            1. Past Exit Habits
           </div>
           <p className="mt-1 text-xs text-mute">
-            Top 40 holders&apos; entry cost × their own past exit multiple.
+            Today&apos;s top 40 holders&apos; entry cost × where these wallets took profit on past tokens.
           </p>
         </div>
         <div className="card-subtle px-4 py-3">
           <div className="text-xs font-extrabold uppercase tracking-wider text-cyan">
-            2. KOL Windows
+            2. KOL Past-Call Pattern
           </div>
           <p className="mt-1 text-xs text-mute">
-            Tracked Telegram callers&apos; typical time-to-peak &amp; 24h drop.
+            Tracked Telegram callers&apos; historical time-to-peak &amp; 24h returns on past calls.
           </p>
         </div>
         <div className="card-subtle px-4 py-3">
           <div className="text-xs font-extrabold uppercase tracking-wider text-lime">
-            3. Crowd Odds
+            3. Graduation History
           </div>
           <p className="mt-1 text-xs text-mute">
-            Share of similar pump.fun graduates (&lt;48h) that actually held.
+            Historical share of similar pump.fun graduates (&lt;48h) that stayed above grad price.
           </p>
         </div>
       </div>
@@ -223,17 +223,17 @@ export default async function HomePage() {
       >
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-block h-2 w-2 rounded-full bg-lime live-dot" />
-          <span className="font-bold text-fg">Published Backtest</span>
+          <span className="font-bold text-fg">Published Backtest · So far: no edge vs random</span>
           {backtest ? (
             <span className="text-mute">
-              {backtest.sample.whaleWallTokens} tokens tested · whale wall sell-vol lift{" "}
-              <strong className="num text-lime">{backtest.whaleWalls.sellVolLift.toFixed(2)}x</strong> vs random · KOL window hit{" "}
-              <strong className="num text-cyan">{Math.round(backtest.kolWindows.kolWindowHitRate * 100)}%</strong> · crowd Brier{" "}
+              {backtest.sample.whaleWallTokens} tokens tested · habit-cluster sell-vol{" "}
+              <strong className="num text-gold">{backtest.whaleWalls.sellVolLift.toFixed(2)}x</strong> vs random · KOL pattern{" "}
+              <strong className="num text-cyan">{Math.round(backtest.kolWindows.kolWindowHitRate * 100)}%</strong> vs {Math.round(backtest.kolWindows.globalMedianHitRate * 100)}% · crowd Brier{" "}
               <strong className="num text-fg">{backtest.crowdOdds.brierScore.toFixed(3)}</strong>
             </span>
           ) : (
             <span className="text-mute">
-              Real, reproducible accuracy metrics vs random baselines — published honestly.
+              Real, reproducible backtest numbers vs random baselines — published honestly.
             </span>
           )}
         </div>

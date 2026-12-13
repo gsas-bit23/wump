@@ -20,8 +20,8 @@ import type { SellMap } from "@/lib/types";
 const LOADING_STEPS = [
   "Fetching token pools & top 40 holders from CoinGecko...",
   "Filtering CEX, LP & Solana program vaults via Helius...",
-  "Profiling each whale's historical exit multiples...",
-  "Clustering sell walls, KOL windows & crowd odds...",
+  "Profiling each holder's past exit multiples...",
+  "Grouping historical exit clusters, KOL past calls & grad history...",
 ];
 
 export default function TokenMapView({
@@ -106,7 +106,7 @@ export default function TokenMapView({
         <SearchBar initialValue={mint} compact />
         <div className="card flex flex-col items-center justify-center px-6 py-14 text-center">
           <WumpMascot size={82} />
-          <h1 className="display mt-4 text-2xl text-fg">Scanning whale exit habits...</h1>
+          <h1 className="display mt-4 text-2xl text-fg">Scanning top holders&apos; past exit habits...</h1>
           <p className="mt-2 max-w-md text-sm text-mute">{LOADING_STEPS[stepIdx]}</p>
           <div className="mt-5 h-2 w-64 overflow-hidden rounded-full bg-panel2">
             <div
@@ -161,7 +161,7 @@ export default function TokenMapView({
   const { token, whales, kols, crowd } = map;
   const shareUrl =
     typeof window !== "undefined" ? window.location.href : `https://wump.vercel.app/t/${mint}`;
-  const tweetText = `$${token.symbol} sell map on wump:\n${map.verdict}\n\nData by @coingecko API`;
+  const tweetText = `$${token.symbol} holder exit history on wump:\n${map.verdict}\n\nData by @coingecko API`;
   const xIntentUrl = `https://x.com/intent/tweet?text=${encodeURIComponent(tweetText)}&url=${encodeURIComponent(shareUrl)}`;
 
   const visibleWhales = showAllWhales ? whales.holders : whales.holders.slice(0, 6);
@@ -266,59 +266,65 @@ export default function TokenMapView({
           </div>
         </div>
 
-        {/* ONE-LINE VERDICT */}
+        {/* ONE-LINE HISTORICAL SUMMARY */}
         <div className="mt-4 rounded-2xl border border-lime/35 bg-gradient-to-r from-lime/12 via-panel2/80 to-pink/12 px-4 py-3.5">
           <div className="text-[11px] font-bold uppercase tracking-widest text-lime">
-            Wump Verdict
+            Historical Pattern Summary
           </div>
           <p className="mt-1 text-base font-extrabold leading-snug text-fg sm:text-xl">
             {map.verdict}
+          </p>
+          <p className="mt-2 text-xs text-mute">
+            Historical pattern — not a prediction or financial advice.{" "}
+            <Link href="/accuracy" className="font-semibold text-fg/80 underline decoration-line underline-offset-2 hover:text-lime">
+              See backtest results →
+            </Link>
           </p>
         </div>
 
         {/* 3 Small Signal Chips */}
         <div className="mt-3.5 grid gap-2.5 sm:grid-cols-3">
-          {/* Chip 1: Whales */}
+          {/* Chip 1: Top Holder History */}
           <div className="rounded-xl border border-gold/30 bg-gold/5 px-3.5 py-2.5">
             <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-gold">
-              <span>Whales</span>
+              <span>Past Exit Habits</span>
               <span className="num text-mute">{whales.analyzedCount} profiled</span>
             </div>
             <div className="mt-1 text-sm font-bold text-fg">
               {whales.nextWall
                 ? whales.nextWall.inSellZone
-                  ? `${fmtSupplyPct(whales.inSellZoneSupplyPct)} already in sell zone`
-                  : `Next wall ${fmtPct(whales.nextWall.pctFromCurrent, 0)} (${fmtSupplyPct(whales.nextWall.supplyPct)})`
-                : "No holder cost-basis data"}
+                  ? `${fmtSupplyPct(whales.inSellZoneSupplyPct)} past historical exit levels`
+                  : `Nearest cluster ${fmtPct(whales.nextWall.pctFromCurrent, 0)} (${fmtSupplyPct(whales.nextWall.supplyPct)})`
+                : "No holder cost-basis history"}
             </div>
             <div className="mt-0.5 text-[11px] text-mute">
               {whales.coveredSupplyPct > 0
-                ? `${fmtSupplyPct(whales.coveredSupplyPct)} supply (${fmtUsd(whales.coveredValueUsd)}) mapped`
+                ? `${fmtSupplyPct(whales.coveredSupplyPct)} supply (${fmtUsd(whales.coveredValueUsd)}) · own wallet history`
                 : "Top holders are CEX/LP or untracked"}
             </div>
           </div>
 
-          {/* Chip 2: KOLs */}
+          {/* Chip 2: KOL Past-Call Pattern */}
           <div className="rounded-xl border border-cyan/30 bg-cyan/5 px-3.5 py-2.5">
             <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-cyan">
-              <span>KOL Windows</span>
+              <span>KOL Past-Call Pattern</span>
               <span className="num text-mute">
                 {kols.recent7dCalls} in 7d · {kols.totalCallsAllTime} all-time
               </span>
             </div>
             <div className="mt-1 text-sm font-bold text-fg">
               {kols.headlineMin != null
-                ? `Dump ${fmtDurMin(kols.headlineMin)} · ${fmtPct(kols.headlinePeakRet, 0)} peak`
+                ? `Past median peak ${fmtDurMin(kols.headlineMin)} · ${fmtPct(kols.headlinePeakRet, 0)}`
                 : "No tracked KOL calls"}
             </div>
             <div className="mt-0.5 text-[11px] text-mute">
               {kols.headlineRet24h != null
-                ? `Typical 24h after call: ${fmtPct(kols.headlineRet24h, 0)}`
+                ? `Historical 24h median after calls: ${fmtPct(kols.headlineRet24h, 0)}`
                 : "Public Telegram KOL feed (493 channels)"}
             </div>
           </div>
 
-          {/* Chip 3: Crowd */}
+          {/* Chip 3: Graduation History */}
           <div
             className={`rounded-xl border px-3.5 py-2.5 ${
               crowd.applicable
@@ -327,19 +333,19 @@ export default function TokenMapView({
             }`}
           >
             <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-lime">
-              <span className={crowd.applicable ? "text-lime" : "text-mute"}>Crowd Odds</span>
+              <span className={crowd.applicable ? "text-lime" : "text-mute"}>Graduation History</span>
               <span className="num text-mute">
                 {crowd.applicable ? `n=${crowd.n} grads` : "pump.fun <48h"}
               </span>
             </div>
             <div className="mt-1 text-sm font-bold text-fg">
               {crowd.applicable
-                ? `${Math.round(crowd.heldPct * 100)}% similar launches held`
+                ? `${Math.round(crowd.heldPct * 100)}% of similar past grads held`
                 : "Not applicable"}
             </div>
             <div className="mt-0.5 text-[11px] text-mute">
               {crowd.applicable
-                ? `Cohort: ${crowd.ageBucket} · ${crowd.mcapBucket} mcap`
+                ? `Historical cohort: ${crowd.ageBucket} · ${crowd.mcapBucket} mcap`
                 : crowd.reason || "Applies to fresh pump.fun graduates (<48h)"}
             </div>
           </div>
@@ -354,10 +360,10 @@ export default function TokenMapView({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold uppercase tracking-wider text-fg">
-              Top Holder Exit Habits ({whales.holders.length})
+              Past Exit Habits of Today&apos;s Top Holders ({whales.holders.length})
             </h2>
             <p className="mt-0.5 text-xs text-mute">
-              Scanned {whales.totalScanned} top holders · filtered {whales.filteredOut} non-trader accounts
+              Where these wallets took profit on past tokens (their own history). Scanned {whales.totalScanned} top holders · filtered {whales.filteredOut} non-trader accounts
               ({whales.filteredReasons.noAvgBuy} no cost-basis/CEX/LP, {whales.filteredReasons.programOrPool} Solana program vaults) · prior{" "}
               <span className="num">{fmtMult(whales.populationPriorMult)}</span>
             </p>
@@ -397,7 +403,7 @@ export default function TokenMapView({
                           : "bg-gold/15 text-gold"
                       }`}
                     >
-                      {w.inSellZone ? "IN SELL ZONE" : fmtPct(w.pctFromCurrent, 0)}
+                      {w.inSellZone ? "AT/BELOW SPOT" : fmtPct(w.pctFromCurrent, 0)}
                     </span>
                   </div>
 
@@ -413,13 +419,13 @@ export default function TokenMapView({
 
                   <div className="mt-2 rounded-lg bg-panel2/70 px-2.5 py-2 text-xs">
                     <div className="flex items-center justify-between">
-                      <span className="text-mute">Projected sell</span>
+                      <span className="text-mute">Entry × past habit</span>
                       <span className="num font-bold text-fg">
                         {fmtPrice(w.projectedSellPriceUsd)}
                       </span>
                     </div>
                     <div className="mt-1 text-[11px] text-mute">
-                      Usually sells at{" "}
+                      Past median profit exit:{" "}
                       <strong className="num text-lime">{fmtMult(w.habit.effectiveMult)}</strong>
                       {w.habit.usedPrior ? " (prior-shrunk)" : ` (${w.habit.nWins} wins)`}
                       {w.habit.ridesToZeroRate != null
@@ -446,16 +452,16 @@ export default function TokenMapView({
         )}
       </section>
 
-      {/* KOL Dump Windows List (shown when tracked KOLs called it) */}
+      {/* KOL Past-Call Pattern List (shown when tracked KOLs called it) */}
       {kols.signals.length > 0 && (
         <section className="card p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-bold uppercase tracking-wider text-fg">
-                KOL Calls &amp; Dump Windows ({kols.signals.length})
+                KOL Calls &amp; Past-Call Pattern ({kols.signals.length})
               </h2>
               <p className="mt-0.5 text-xs text-mute">
-                Source: public Telegram channel posts (HitShit dataset, 19,078 scored calls). Shrinks to population prior (~45m) when n &lt; 10.
+                Source: public Telegram channel posts (HitShit dataset, 19,078 scored past calls). Shrinks to population prior (~45m) when n &lt; 10. Historical — not a prediction.
               </p>
             </div>
           </div>
@@ -487,7 +493,11 @@ export default function TokenMapView({
                             : "bg-panel2 text-mute"
                       }`}
                     >
-                      {k.windowStatus}
+                      {k.windowStatus === "active"
+                        ? "in past IQR"
+                        : k.windowStatus === "upcoming"
+                          ? "before past IQR"
+                          : "past IQR"}
                     </span>
                   </div>
                   <div className="mt-0.5 text-[11px] text-mute">
@@ -495,10 +505,10 @@ export default function TokenMapView({
                     {k.priceAtCall ? ` at ${fmtPrice(k.priceAtCall)}` : ""}
                   </div>
                   <div className="mt-1.5 text-xs text-fg/90">
-                    Usually peaks in{" "}
+                    Past calls median peak:{" "}
                     <strong className="num text-cyan">{fmtDurMin(k.medTimeToPeakMin)}</strong>{" "}
                     (IQR {k.p25TimeToPeakMin}–{k.p75TimeToPeakMin}m) at{" "}
-                    <strong className="num text-lime">{fmtPct(k.medPeakRet, 0)}</strong> · 24h{" "}
+                    <strong className="num text-lime">{fmtPct(k.medPeakRet, 0)}</strong> · past 24h{" "}
                     <span className="num text-pink">{fmtPct(k.medRet24h, 0)}</span>
                     <span className="text-mute">
                       {" "}

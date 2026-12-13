@@ -13,11 +13,11 @@ export async function generateMetadata({
   const { mint } = await params;
   const cached = isValidMint(mint) ? await getCachedSellMap(mint).catch(() => null) : null;
   const title = cached
-    ? `$${cached.token.symbol} sell map — wump`
-    : `Sell map ${mint.slice(0, 6)}… — wump`;
+    ? `$${cached.token.symbol} past exit habits — wump`
+    : `Past exit habits ${mint.slice(0, 6)}… — wump`;
   const description = cached
     ? `${cached.verdict} · Data by Coingecko API`
-    : "See where this Solana token's top holders usually take profit, plus KOL dump windows and crowd odds.";
+    : "Where today's top holders took profit on past tokens (their own history), plus KOL past-call patterns and graduation history. Historical — not a prediction.";
 
   return {
     title,

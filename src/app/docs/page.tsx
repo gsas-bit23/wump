@@ -14,7 +14,7 @@ export default function DocsPage() {
               How Wump Works
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-mute">
-              Full methodology, mathematical formulas, CoinGecko &amp; Solana endpoints, data sources, privacy guarantees, and free MCP integration.
+              Full methodology, mathematical formulas, CoinGecko &amp; Solana endpoints, data sources, privacy guarantees, and free MCP integration. All outputs describe historical patterns — not predictions or financial advice.
             </p>
           </div>
           <CgBadge />
@@ -23,11 +23,11 @@ export default function DocsPage() {
 
       {/* 1. Method & Formulas */}
       <section className="card space-y-5 p-5 sm:p-7">
-        <h2 className="text-lg font-extrabold text-fg">1. Three-Layer Sell-Map Formulas</h2>
+        <h2 className="text-lg font-extrabold text-fg">1. Three-Layer Historical Pattern Formulas</h2>
 
         <div>
           <h3 className="text-sm font-bold uppercase tracking-wider text-gold">
-            Layer A (Hero) — Whale Habitual Exit Levels
+            Layer A (Hero) — Past Exit Habits of Today&apos;s Top Holders
           </h3>
           <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm leading-relaxed text-mute">
             <li>
@@ -50,14 +50,14 @@ export default function DocsPage() {
               <code className="num text-xs text-fg">effective = (n/3) · raw_med + (1 - n/3) · prior</code>.
             </li>
             <li>
-              <strong>Projected sell price</strong> = <code className="num text-xs text-fg">avg_buy_price_usd × effective_mult</code>. Levels already below current price are flagged <strong className="text-pink">already in sell zone</strong>. Remaining levels are merged via USD-weighted log-space agglomerative clustering into 3–5 sell walls (minimum 18% spacing, keeping in-zone and above-price walls separate) and compared against pool liquidity.
+              <strong>Historical habit level</strong> = <code className="num text-xs text-fg">avg_buy_price_usd × effective_mult</code> (where these wallets took profit on past tokens, applied to their current entry cost). Levels already at or below current spot price are flagged <strong className="text-pink">at/below spot</strong>. Remaining levels are merged via USD-weighted log-space agglomerative clustering into 3–5 historical clusters (minimum 18% spacing, keeping at/below-spot and above-spot clusters separate) and compared against pool liquidity. Historical reference only — not a price target or forecast.
             </li>
           </ol>
         </div>
 
         <div>
           <h3 className="text-sm font-bold uppercase tracking-wider text-cyan">
-            Layer B — KOL Dump Windows
+            Layer B — KOL Past-Call Pattern
           </h3>
           <p className="mt-2 text-sm leading-relaxed text-mute">
             Reads tracked calls from the shared read-only HitShit dataset (493 KOLs, 87,000+ calls, 19,078 scored 24h outcomes collected from <strong>public Telegram channel posts</strong> via <code className="num text-xs text-fg">t.me/s</code> previews). For each KOL who called the mint, Wump computes their historical 25th / 50th / 75th percentile <code className="num text-xs text-fg">time_to_peak_min</code>, median peak return, and median 24h return, shrinking smoothly toward the global population prior (median 45 min, +36.8% peak, -45.1% 24h) whenever <code className="num text-xs text-fg">n &lt; 10</code>.
@@ -66,7 +66,7 @@ export default function DocsPage() {
 
         <div>
           <h3 className="text-sm font-bold uppercase tracking-wider text-lime">
-            Layer C — Crowd Graduation Odds (Fresh pump.fun &lt;48h only)
+            Layer C — Pump.fun Graduation History (Fresh &lt;48h only)
           </h3>
           <p className="mt-2 text-sm leading-relaxed text-mute">
             Built read-only over POD&apos;s on-chain verified <code className="num text-xs text-fg">pod_graduations</code> study (2,275+ pump.fun graduates). Only shown when the token is a pump.fun graduate under 48 hours old. Matches age bucket (<code className="num text-xs text-fg">0-1h</code>, <code className="num text-xs text-fg">1-6h</code>, <code className="num text-xs text-fg">6-48h</code>) × graduation market-cap bucket (<code className="num text-xs text-fg">&lt;30k</code>, <code className="num text-xs text-fg">30k-60k</code>, <code className="num text-xs text-fg">60k-150k</code>, <code className="num text-xs text-fg">&gt;150k</code>) to report the historical share of similar launches that stayed above graduation price.
@@ -118,7 +118,7 @@ export default function DocsPage() {
               </tr>
               <tr>
                 <td className="num py-2 pr-3 text-fg">/onchain/networks/solana/pools/&#123;pool&#125;/trades/range</td>
-                <td className="py-2 pr-3">Backtest only: real sell-volume clustering around predicted walls</td>
+                <td className="py-2 pr-3">Backtest only: real sell-volume clustering around historical habit clusters</td>
                 <td className="num py-2">Backtest job</td>
               </tr>
               <tr>
@@ -172,7 +172,7 @@ export default function DocsPage() {
           </p>
           <p>
             <strong className="text-fg">Built on HitShit &amp; POD:</strong>{" "}
-            Wump reuses read-only datasets and UI/infra patterns from our earlier hackathon builds during Dec 12–13 2026 (HitShit&apos;s public-Telegram KOL outcome table and POD&apos;s pump.fun graduation study, image proxy, and chart/badge helpers), while introducing the whale habit engine, log-space sell-wall clustering, KOL dump-window forecast, combined sell map, backtest suite, share cards, and MCP server.
+            Wump reuses read-only datasets and UI/infra patterns from our earlier hackathon builds during Dec 12–13 2026 (HitShit&apos;s public-Telegram KOL outcome table and POD&apos;s pump.fun graduation study, image proxy, and chart/badge helpers), while introducing the wallet exit-habit engine, log-space cluster grouping, KOL past-call timing summary, combined holder-history map, backtest suite, share cards, and MCP server.
           </p>
         </div>
         <div className="pt-2">

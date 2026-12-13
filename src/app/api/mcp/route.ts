@@ -11,14 +11,15 @@ export const maxDuration = 60;
 const MCP_INFO = {
   name: "wump-mcp",
   version: "1.0.0",
-  description: "Free read-only Solana sell-map forecast (whale exit walls, KOL dump windows, pump.fun graduation crowd odds). Data by Coingecko API.",
+  description:
+    "Free read-only Solana holder exit-habit analytics (past exit habits of today's top holders, KOL past-call patterns, pump.fun graduation history). Historical — not a prediction. Data by Coingecko API.",
 };
 
 const TOOLS = [
   {
     name: "sell_map",
     description:
-      "Forecast where a Solana token's top holders usually take profit (whale sell walls), tracked KOL post-shill dump windows, and pump.fun graduation crowd odds. Accepts a Solana mint address or pump.fun/DexScreener/GMGN URL. Data by Coingecko API.",
+      "Inspect where a Solana token's current top holders took profit on past tokens (their own history), plus tracked KOL past-call timing patterns and pump.fun graduation history. Descriptive historical patterns only — not a prediction or financial advice. Accepts a Solana mint address or pump.fun/DexScreener/GMGN URL. Data by Coingecko API.",
     inputSchema: {
       type: "object",
       properties: {
@@ -197,6 +198,7 @@ export async function POST(req: NextRequest) {
         : null,
       computedAt: map.computedAt,
       cached: map.cached,
+      disclaimer: "Historical pattern — not a prediction or financial advice.",
       attribution: "Data by Coingecko API (https://www.coingecko.com/en/api)",
     };
 

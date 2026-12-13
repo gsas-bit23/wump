@@ -198,6 +198,17 @@ async function getPopulationPriorMult(): Promise<number> {
   return cachedPopulationPrior.value;
 }
 
+function withFreshVerdict(map: SellMap): SellMap {
+  const { verdict, parts } = buildVerdict({
+    nextWall: map.whales.nextWall,
+    inSellZoneSupplyPct: map.whales.inSellZoneSupplyPct,
+    analyzedWhales: map.whales.analyzedCount,
+    kols: map.kols,
+    crowd: map.crowd,
+  });
+  return { ...map, verdict, verdictParts: parts };
+}
+
 export async function getCachedSellMap(mint: string): Promise<SellMap | null> {
   if (!isValidMint(mint)) return null;
   const rows = await supaSelect<{ payload: SellMap; expires_at: string }>(
@@ -206,7 +217,7 @@ export async function getCachedSellMap(mint: string): Promise<SellMap | null> {
   if (!rows.length) return null;
   const row = rows[0];
   if (Date.parse(row.expires_at) > Date.now()) {
-    return { ...row.payload, cached: true };
+    return withFreshVerdict({ ...row.payload, cached: true });
   }
   return null;
 }
@@ -266,14 +277,14 @@ export async function computeSellMap(
       `wump_maps?mint=eq.${encodeURIComponent(mint)}&select=payload&limit=1`,
     ).catch(() => []);
     if (stale.length) {
-      return {
+      return withFreshVerdict({
         ...stale[0].payload,
         cached: true,
         meta: {
           ...stale[0].payload.meta,
           degradedReason: "Credit budget cap reached; serving cached snapshot",
         },
-      };
+      });
     }
     return null;
   }

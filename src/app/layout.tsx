@@ -9,19 +9,20 @@ const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "
 const jbmono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-jbmono" });
 
 export const metadata: Metadata = {
-  title: "wump — see who dumps, and where",
+  title: "wump — past exit habits of Solana's top holders",
   description:
-    "Paste any Solana token and see the exact prices where its top holders usually take profit, KOL post-shill dump windows, and pump.fun graduation odds. Data by Coingecko API.",
+    "Paste any Solana token to inspect where today's top holders took profit on past tokens (their own history), plus KOL past-call patterns and pump.fun graduation history. Historical — not a prediction. Data by Coingecko API.",
   openGraph: {
-    title: "wump — see who dumps, and where",
+    title: "wump — past exit habits of Solana's top holders",
     description:
-      "Solana sell-wall forecast from top holders' own historical exit multiples, KOL dump timing, and graduation crowd odds.",
+      "Where today's top Solana holders took profit on past tokens (their own history), plus KOL past-call patterns and graduation history. Historical — not a prediction.",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "wump — see who dumps, and where",
-    description: "See where a Solana token's whales usually sell before you buy.",
+    title: "wump — past exit habits of Solana's top holders",
+    description:
+      "Past exit habits of today's top Solana holders, KOL past-call patterns & graduation history. Historical — not a prediction.",
   },
 };
 

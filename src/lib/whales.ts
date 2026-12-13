@@ -48,7 +48,7 @@ export function percentile(sorted: number[], p: number): number | null {
 
 /**
  * Compute a wallet's habitual exit stats from CoinGecko /onchain/wallets/{addr}/pnl token_stats.
- * Excludes stablecoins/SOL and the targetMint being forecast (no self-leakage).
+ * Excludes stablecoins/SOL and the targetMint being analyzed (no self-leakage).
  */
 export function computeWalletHabit(
   wallet: string,

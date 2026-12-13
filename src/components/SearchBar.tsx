@@ -79,7 +79,7 @@ export default function SearchBar({
             compact ? "px-4 py-2 text-xs sm:text-sm" : "px-5 py-2.5 text-sm sm:px-6 sm:text-base"
           }`}
         >
-          {busy ? "Mapping..." : "Map dumps"}
+          {busy ? "Loading..." : "Map habits"}
         </button>
       </div>
       {error && (
