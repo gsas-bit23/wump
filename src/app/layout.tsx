@@ -9,20 +9,20 @@ const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "
 const jbmono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-jbmono" });
 
 export const metadata: Metadata = {
-  title: "wump — past exit habits of Solana's top holders",
+  title: "wump — know when callers dump",
   description:
-    "Paste any Solana token to inspect where today's top holders took profit on past tokens (their own history), plus KOL past-call patterns and pump.fun graduation history. Historical — not a prediction. Data by Coingecko API.",
+    "Paste any Solana token: see when the KOLs who called it usually peaked (tested on 4,544 held-out calls) and whether a fresh pump.fun graduate tends to hold. Data by Coingecko API.",
   openGraph: {
-    title: "wump — past exit habits of Solana's top holders",
+    title: "wump — know when callers dump",
     description:
-      "Where today's top Solana holders took profit on past tokens (their own history), plus KOL past-call patterns and graduation history. Historical — not a prediction.",
+      "When the KOLs who called a Solana token usually peaked, and LOW/MED/HIGH hold odds for fresh pump.fun graduates. Pre-registered and tested on held-out data.",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "wump — past exit habits of Solana's top holders",
+    title: "wump — know when callers dump",
     description:
-      "Past exit habits of today's top Solana holders, KOL past-call patterns & graduation history. Historical — not a prediction.",
+      "When the KOLs who called a Solana token usually peaked, and LOW/MED/HIGH hold odds for fresh pump.fun graduates.",
   },
 };
 

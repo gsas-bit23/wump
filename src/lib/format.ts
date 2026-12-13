@@ -85,3 +85,20 @@ export function proxyImg(url: string | null | undefined, size = 96, mint?: strin
   if (symbol) qs.set("sym", sym(symbol).slice(0, 6));
   return `/api/img?${qs.toString()}`;
 }
+
+/** Compact duration for window edges: "25m", "9h", "1h 30m", "<1m". */
+export function fmtShortDur(mins: number | null | undefined): string {
+  if (mins == null || !Number.isFinite(mins)) return "–";
+  if (mins < 1) return "<1m";
+  const m = Math.round(mins);
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  if (h >= 10 || rem < 5) return `${Math.round(m / 60)}h`;
+  return `${h}h ${rem}m`;
+}
+
+/** "25m–9h" */
+export function fmtWindow(startMin: number, endMin: number): string {
+  return `${startMin < 1 ? "0" : fmtShortDur(startMin)}–${fmtShortDur(endMin)}`;
+}

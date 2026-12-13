@@ -12,7 +12,7 @@ export default function NavHeader() {
               wump
             </span>
             <span className="hidden text-xs font-medium text-mute sm:inline">
-              past exit habits of top holders
+              know when callers dump
             </span>
           </div>
         </Link>
@@ -22,7 +22,7 @@ export default function NavHeader() {
             href="/"
             className="rounded-full px-3 py-1.5 text-mute transition hover:bg-panel2 hover:text-fg"
           >
-            Map
+            Check
           </Link>
           <Link
             href="/accuracy"

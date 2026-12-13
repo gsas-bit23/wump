@@ -13,11 +13,11 @@ export async function generateMetadata({
   const { mint } = await params;
   const cached = isValidMint(mint) ? await getCachedSellMap(mint).catch(() => null) : null;
   const title = cached
-    ? `$${cached.token.symbol} past exit habits — wump`
-    : `Past exit habits ${mint.slice(0, 6)}… — wump`;
+    ? `$${cached.token.symbol}: when do callers dump? — wump`
+    : `${mint.slice(0, 6)}…: when do callers dump? — wump`;
   const description = cached
     ? `${cached.verdict} · Data by Coingecko API`
-    : "Where today's top holders took profit on past tokens (their own history), plus KOL past-call patterns and graduation history. Historical — not a prediction.";
+    : "When the KOLs who called this token usually peaked, plus pump.fun hold odds and top-holder facts. Data by Coingecko API.";
 
   return {
     title,

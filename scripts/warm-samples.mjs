@@ -1,30 +1,29 @@
 #!/usr/bin/env node
-// Picks and warms 5+ real verified sample tokens across categories:
-// 1) mid-cap, 2) memecoins, 3) fresh pump.fun graduate (<48h), 4) recent KOL-shilled token
-// Writes top 4 featured tokens into wump_kv ('featured_samples') so Home displays real live verdicts immediately.
-
+// Warms real sample tokens and writes the 4 home-page samples into wump_kv['featured_samples']:
+// a KOL-called token (K3 window), a fresh pump.fun graduate in the POD feed (C2 bucket), a mid-cap (JUP), a memecoin.
+//   set -a; . <env>; set +a; node scripts/warm-samples.mjs
 import { computeSellMap } from "../src/lib/sell-map.ts";
 import { supaSelect, wumpIngest } from "../src/lib/db.ts";
 
 async function main() {
-  // Find a fresh pump.fun graduate (<36h) with an active pool
-  const freshCutoff = new Date(Date.now() - 36 * 3600 * 1000).toISOString();
+  const since = (h) => encodeURIComponent(new Date(Date.now() - h * 3600 * 1000).toISOString());
+  // recent shills -> tokens called by the most distinct KOLs in the last 3 days
+  const shills = await supaSelect(`shills?ts=gt.${since(72)}&select=ca,channel&limit=3000`).catch(() => []);
+  const byCa = new Map();
+  for (const s of shills) {
+    if (!byCa.has(s.ca)) byCa.set(s.ca, new Set());
+    byCa.get(s.ca).add(s.channel);
+  }
+  const kolToks = [...byCa.entries()].sort((a, b) => b[1].size - a[1].size).slice(0, 3).map(([ca]) => ca);
   const grads = await supaSelect(
-    `pod_graduations?graduated_at=gt.${encodeURIComponent(freshCutoff)}&pool=not.is.null&select=mint,symbol,graduated_at,ret_1h&order=graduated_at.desc&limit=15`,
-  ).catch(() => []);
-
-  // Find a heavily KOL-shilled recent token (last 7d, >=3 KOLs)
-  const kolCutoff = new Date(Date.now() - 5 * 24 * 3600 * 1000).toISOString();
-  const kolToks = await supaSelect(
-    `token_stats?last_shill=gt.${encodeURIComponent(kolCutoff)}&kols=gte.3&select=ca,kols,shills,last_shill&order=kols.desc&limit=10`,
+    `pod_graduations?launchpad=eq.pumpfun&p0=not.is.null&graduated_at=gt.${since(6)}&select=mint&order=graduated_at.desc&limit=3`,
   ).catch(() => []);
 
   const candidates = [
-    { mint: "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump", tag: "Mid-cap" }, // Fartcoin
-    { mint: "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump", tag: "Memecoin" }, // PNUT
+    ...kolToks.map((mint) => ({ mint, tag: "KOL called" })),
+    ...grads.map((g) => ({ mint: g.mint, tag: "Fresh grad" })),
+    { mint: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", tag: "Mid-cap" }, // JUP
     { mint: "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr", tag: "Memecoin" }, // POPCAT
-    ...(kolToks.slice(0, 3).map((k) => ({ mint: k.ca, tag: "KOL shilled" }))),
-    ...(grads.slice(0, 3).map((g) => ({ mint: g.mint, tag: "Fresh grad" }))),
   ];
 
   const warmed = [];
@@ -33,7 +32,7 @@ async function main() {
       const m = await computeSellMap(c.mint, { force: true, src: "warm" });
       if (!m) continue;
       console.log(
-        `WARMED [${c.tag}] $${m.token.symbol} (${c.mint.slice(0, 8)}): whales=${m.whales.analyzedCount} walls=${m.whales.walls.length} kols7d=${m.kols.recent7dCalls} crowd=${m.crowd.applicable} credits=${m.meta.creditsUsed} | ${m.verdict}`,
+        `WARMED [${c.tag}] $${m.token.symbol} (${c.mint.slice(0, 8)}): callers=${m.kols.signals.length} crowd=${m.crowd.bucket ?? m.crowd.status} holders=${m.whales.history.profiled} credits=${m.meta.creditsUsed} helius=${m.meta.heliusCalls} | ${m.verdict}`,
       );
       warmed.push({ ...c, map: m });
     } catch (e) {
@@ -41,35 +40,19 @@ async function main() {
     }
   }
 
-  // Select best 4 distinct featured tokens for the home page:
-  // 1 Mid-cap, 1 Memecoin, 1 KOL-shilled (with whales+kols), 1 Fresh grad (with crowd.applicable + whales)
-  const pickBy = (pred) => warmed.find(pred);
   const picked = [];
-  const used = new Set();
-  const tryAdd = (item) => {
-    if (item && !used.has(item.mint)) {
-      used.add(item.mint);
-      picked.push({ mint: item.mint, tag: item.tag });
-    }
+  const add = (w) => {
+    if (w && !picked.some((p) => p.mint === w.mint)) picked.push({ mint: w.mint, tag: w.tag });
   };
-
-  tryAdd(pickBy((w) => w.tag === "Mid-cap" && w.map.whales.walls.length > 0));
-  tryAdd(pickBy((w) => w.tag === "KOL shilled" && w.map.whales.walls.length > 0 && w.map.kols.recent7dCalls > 0));
-  tryAdd(pickBy((w) => w.tag === "Fresh grad" && w.map.crowd.applicable && w.map.whales.walls.length > 0));
-  tryAdd(pickBy((w) => w.tag === "Memecoin" && w.map.whales.walls.length > 0));
-
-  for (const w of warmed) {
-    if (picked.length >= 4) break;
-    if (w.map.whales.walls.length > 0) tryAdd(w);
-  }
+  add(warmed.find((w) => w.tag === "KOL called" && w.map.kols.headline?.source === "kol"));
+  add(warmed.find((w) => w.tag === "Fresh grad" && w.map.crowd.status === "ok"));
+  add(warmed.find((w) => w.tag === "Mid-cap"));
+  add(warmed.find((w) => w.tag === "Memecoin"));
+  for (const w of warmed) if (picked.length < 4) add(w);
 
   if (picked.length) {
-    await wumpIngest(
-      "wump_kv",
-      [{ k: "featured_samples", v: { samples: picked, updatedAt: new Date().toISOString() } }],
-      "k",
-    );
-    console.log("Saved featured_samples:", picked);
+    await wumpIngest("wump_kv", [{ k: "featured_samples", v: { samples: picked.slice(0, 4), updatedAt: new Date().toISOString() } }], "k");
+    console.log("Saved featured_samples:", picked.slice(0, 4));
   }
 }
 

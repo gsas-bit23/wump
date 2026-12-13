@@ -13,25 +13,79 @@ async function rpc<T = unknown>(
   params: unknown,
   heliusCounts?: Record<string, number>,
   timeoutMs = 10_000,
+  retries = 0,
 ): Promise<T | null> {
   const url = heliusRpcUrl();
   if (!url) return null;
-  if (heliusCounts) heliusCounts[method] = (heliusCounts[method] ?? 0) + 1;
-  try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-      cache: "no-store",
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    if (!res.ok) return null;
-    const j = (await res.json()) as { result?: T; error?: unknown };
-    if (j.error) return null;
-    return j.result ?? null;
-  } catch {
-    return null;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    if (heliusCounts) heliusCounts[method] = (heliusCounts[method] ?? 0) + 1;
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (res.ok) {
+        const j = (await res.json()) as { result?: T; error?: unknown };
+        if (!j.error) return j.result ?? null;
+      } else if (res.status !== 429 && res.status < 500) {
+        return null;
+      }
+    } catch {
+      // retry below
+    }
+    if (attempt < retries) await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
   }
+  return null;
+}
+
+/** Shape of a Helius getTransactionsForAddress page (transactionDetails: "full", encoding: "json"). */
+export interface HeliusTxPage<T> {
+  data: T[];
+  paginationToken?: string | null;
+}
+
+/**
+ * Helius getTransactionsForAddress (Developer plan+). Returns null on any RPC failure so callers can say "no data".
+ * Credits: ~10 per page (counted in heliusCounts under the method name).
+ */
+export async function getTransactionsForAddress<T = unknown>(
+  address: string,
+  opts: Record<string, unknown>,
+  heliusCounts?: Record<string, number>,
+): Promise<HeliusTxPage<T> | null> {
+  return rpc<HeliusTxPage<T>>(
+    "getTransactionsForAddress",
+    [address, { transactionDetails: "full", encoding: "json", maxSupportedTransactionVersion: 1, ...opts }],
+    heliusCounts,
+    20_000,
+    2,
+  );
+}
+
+/** Follows paginationToken until exhausted (or maxPages). Returns null if any page fails. */
+export async function getAllTransactionsForAddress<T = unknown>(
+  address: string,
+  opts: Record<string, unknown>,
+  heliusCounts?: Record<string, number>,
+  maxPages = 20,
+): Promise<T[] | null> {
+  const out: T[] = [];
+  let token: string | null | undefined;
+  for (let page = 0; page < maxPages; page++) {
+    const r = await getTransactionsForAddress<T>(
+      address,
+      { ...opts, ...(token ? { paginationToken: token } : {}) },
+      heliusCounts,
+    );
+    if (!r || !Array.isArray(r.data)) return null;
+    out.push(...r.data);
+    token = r.paginationToken;
+    if (!token || !r.data.length) return out;
+  }
+  return null; // too many pages -> treat as no data rather than a truncated feature set
 }
 
 export interface HeliusAssetMeta {

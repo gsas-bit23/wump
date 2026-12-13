@@ -1,30 +1,18 @@
-import type { Candle, KolCallSignal, KolSummary } from "./types";
+// KOL peak-time windows (research variant K3, passed pre-registered TEST + CONFIRM).
+// Timing only: per-KOL peak *size* was worse than the pooled median on CONFIRM, so no "+X% peak" here.
+import type { Candle, KolCallSignal, KolSummary } from "./types.ts";
+import { KOL_MAX_MIN, kolPeakWindow, pooledHdrWidth, pooledHistogram } from "./kol-window.ts";
 
-export const KOL_SHRINKAGE_N = 10;
 export const SEVEN_DAYS_SEC = 7 * 24 * 3600;
+export const MAX_KOL_SIGNALS = 12;
 
-export interface RawKolTimingRow {
+export interface KolProfileRow {
   channel: string;
   x_username: string | null;
   x_display_name: string | null;
   x_pfp_url: string | null;
   tg_title: string | null;
   tg_photo_url: string | null;
-  scored: number;
-  med_time_to_peak_min: number | null;
-  p25_time_to_peak_min: number | null;
-  p75_time_to_peak_min: number | null;
-  med_peak_ret: number | null;
-  med_ret_24h: number | null;
-}
-
-export interface KolPriorRow {
-  scored: number;
-  med_time_to_peak_min: number;
-  p25_time_to_peak_min: number;
-  p75_time_to_peak_min: number;
-  med_peak_ret: number;
-  med_ret_24h: number;
 }
 
 export interface RawShillRow {
@@ -38,22 +26,25 @@ export interface RawOutcomeRow {
   price_at: number | null;
 }
 
-export const DEFAULT_KOL_PRIOR: KolPriorRow = {
-  scored: 19078,
-  med_time_to_peak_min: 45,
-  p25_time_to_peak_min: 9,
-  p75_time_to_peak_min: 327,
-  med_peak_ret: 0.3683,
-  med_ret_24h: -0.4506,
-};
-
-function shrink(val: number | null | undefined, prior: number, n: number): number {
-  if (val == null || !Number.isFinite(Number(val)) || n <= 0) return prior;
-  const w = Math.min(1, n / KOL_SHRINKAGE_N);
-  return w * Number(val) + (1 - w) * prior;
+/** Counts per integer minute 0..1440 (as stored in wump_kv['kol_pooled_ttp_hist'].counts). */
+export function toPooledCounts(counts: number[] | null | undefined): Float64Array | null {
+  if (!Array.isArray(counts) || counts.length !== 1441) return null;
+  const c = Float64Array.from(counts.map((x) => (Number.isFinite(Number(x)) ? Number(x) : 0)));
+  return c.reduce((a, b) => a + b, 0) > 0 ? c : null;
 }
 
-/** Find candle close price nearest to shillTsSec when outcomes.price_at is missing (fresh call). */
+/** Log-time midpoint of a window (marker only). */
+export function windowMidMin(startMin: number, endMin: number): number {
+  return Math.expm1((Math.log1p(startMin) + Math.log1p(endMin)) / 2);
+}
+
+/** Pooled (all-KOL) 50% window: the K3 placement with no KOL history. */
+export function pooledWindow(pooled: Float64Array): { startMin: number; endMin: number } | null {
+  const w = kolPeakWindow([], pooled);
+  return w ? { startMin: w.startMin, endMin: Math.min(KOL_MAX_MIN, w.endMin) } : null;
+}
+
+/** Find candle close price nearest to tsSec when outcomes.price_at is missing (fresh call). */
 export function lookupPriceAtTime(candles: Candle[], tsSec: number): number | null {
   if (!candles.length) return null;
   let best: Candle | null = null;
@@ -65,135 +56,108 @@ export function lookupPriceAtTime(candles: Candle[], tsSec: number): number | nu
       best = c;
     }
   }
-  // Only accept if within 6 hours of the call
   if (!best || bestDiff > 6 * 3600) return null;
   return best[4] > 0 ? best[4] : null;
 }
 
-export function buildKolSummary(
-  shills: RawShillRow[],
-  timingByChannel: Map<string, RawKolTimingRow>,
-  outcomePriceByShillId: Map<number, number>,
-  candles: Candle[],
-  prior: KolPriorRow = DEFAULT_KOL_PRIOR,
-  nowSec = Math.floor(Date.now() / 1000),
-): KolSummary {
-  if (!shills.length) {
-    return {
-      totalCallsAllTime: 0,
-      recent7dCalls: 0,
-      uniqueKols7d: 0,
-      uniqueKolsAllTime: 0,
-      signals: [],
-      headlineMin: null,
-      headlinePeakRet: null,
-      headlineRet24h: null,
-      priorUsed: false,
-    };
-  }
+export function emptyKolSummary(pooled: Float64Array | null = null, dataAsOf: string | null = null): KolSummary {
+  return {
+    totalCallsAllTime: 0,
+    recent7dCalls: 0,
+    uniqueKols7d: 0,
+    uniqueKolsAllTime: 0,
+    signals: [],
+    headline: null,
+    pooledWindow: pooled ? pooledWindow(pooled) : null,
+    pooledCalls: pooled ? Math.round(pooled.reduce((a, b) => a + b, 0)) : 0,
+    dataAsOf,
+  };
+}
+
+export function buildKolSummary(params: {
+  shills: RawShillRow[];
+  profiles: Map<string, KolProfileRow>;
+  ttpByChannel: Map<string, number[]>;
+  pooled: Float64Array | null;
+  outcomePriceByShillId: Map<number, number>;
+  candles: Candle[];
+  dataAsOf?: string | null;
+  nowSec?: number;
+}): KolSummary {
+  const {
+    shills,
+    profiles,
+    ttpByChannel,
+    pooled,
+    outcomePriceByShillId,
+    candles,
+    dataAsOf = null,
+    nowSec = Math.floor(Date.now() / 1000),
+  } = params;
+  const base = emptyKolSummary(pooled, dataAsOf);
+  if (!shills.length) return base;
 
   const cutoff7d = nowSec - SEVEN_DAYS_SEC;
   const sorted = [...shills].sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts));
-
   const recentSet = new Set<string>();
   const allSet = new Set<string>();
   let recent7dCalls = 0;
-
   for (const s of sorted) {
-    const tSec = Math.floor(Date.parse(s.ts) / 1000);
     allSet.add(s.channel);
-    if (tSec >= cutoff7d) {
+    if (Math.floor(Date.parse(s.ts) / 1000) >= cutoff7d) {
       recent7dCalls++;
       recentSet.add(s.channel);
     }
   }
 
-  // Dedupe to latest shill per KOL channel (up to 12 KOLs shown on chart/cards)
-  const seenChannel = new Set<string>();
   const signals: KolCallSignal[] = [];
-
-  for (const s of sorted) {
-    if (seenChannel.has(s.channel)) continue;
-    seenChannel.add(s.channel);
-
-    const shillTsSec = Math.floor(Date.parse(s.ts) / 1000);
-    const recent7d = shillTsSec >= cutoff7d;
-    const timing = timingByChannel.get(s.channel);
-    const scored = Number(timing?.scored ?? 0);
-    const usedPrior = scored < KOL_SHRINKAGE_N;
-
-    const medMin = Math.max(1, Math.round(shrink(timing?.med_time_to_peak_min, prior.med_time_to_peak_min, scored)));
-    const p25Min = Math.max(0, Math.round(shrink(timing?.p25_time_to_peak_min, prior.p25_time_to_peak_min, scored)));
-    const p75Min = Math.max(
-      medMin + 5,
-      Math.round(shrink(timing?.p75_time_to_peak_min, prior.p75_time_to_peak_min, scored)),
-    );
-    const medPeakRet = shrink(timing?.med_peak_ret, prior.med_peak_ret, scored);
-    const medRet24h = shrink(timing?.med_ret_24h, prior.med_ret_24h, scored);
-
-    const priceAtCall =
-      outcomePriceByShillId.get(s.id) ?? lookupPriceAtTime(candles, shillTsSec);
-    const projectedPeakPriceUsd =
-      priceAtCall != null && priceAtCall > 0
-        ? priceAtCall * (1 + Math.max(0.05, medPeakRet))
-        : null;
-
-    const windowStartSec = shillTsSec + p25Min * 60;
-    const windowPeakSec = shillTsSec + medMin * 60;
-    const windowEndSec = shillTsSec + p75Min * 60;
-    const windowStatus: KolCallSignal["windowStatus"] =
-      nowSec < windowStartSec ? "upcoming" : nowSec <= windowEndSec ? "active" : "passed";
-
-    signals.push({
-      channel: s.channel,
-      displayName: timing?.x_display_name || timing?.tg_title || `@${s.channel}`,
-      xUsername: timing?.x_username ?? null,
-      avatarUrl: timing?.x_pfp_url || timing?.tg_photo_url || null,
-      shillTs: s.ts,
-      shillTsSec,
-      priceAtCall,
-      scored,
-      usedPrior,
-      medTimeToPeakMin: medMin,
-      p25TimeToPeakMin: p25Min,
-      p75TimeToPeakMin: p75Min,
-      medPeakRet: Math.round(medPeakRet * 1000) / 1000,
-      medRet24h: Math.round(medRet24h * 1000) / 1000,
-      windowStartSec,
-      windowPeakSec,
-      windowEndSec,
-      projectedPeakPriceUsd,
-      windowStatus,
-      recent7d,
-    });
-
-    if (signals.length >= 12) break;
+  if (pooled) {
+    // latest call per KOL
+    const seen = new Set<string>();
+    for (const s of sorted) {
+      if (seen.has(s.channel)) continue;
+      seen.add(s.channel);
+      const shillTsSec = Math.floor(Date.parse(s.ts) / 1000);
+      const hist = ttpByChannel.get(s.channel) ?? [];
+      const win = kolPeakWindow(hist, pooled);
+      if (!win) continue;
+      const prof = profiles.get(s.channel);
+      const mid = windowMidMin(win.startMin, win.endMin);
+      const windowStartSec = shillTsSec + Math.round(win.startMin * 60);
+      const windowEndSec = shillTsSec + Math.round(Math.min(KOL_MAX_MIN, win.endMin) * 60);
+      signals.push({
+        channel: s.channel,
+        displayName: prof?.x_display_name || prof?.tg_title || `@${s.channel}`,
+        xUsername: prof?.x_username ?? null,
+        avatarUrl: prof?.x_pfp_url || prof?.tg_photo_url || null,
+        shillTs: s.ts,
+        shillTsSec,
+        priceAtCall: outcomePriceByShillId.get(s.id) ?? lookupPriceAtTime(candles, shillTsSec),
+        nHistory: win.nHistory,
+        source: win.source,
+        lambda: Math.round(win.lambda * 1000) / 1000,
+        windowStartMin: Math.round(win.startMin * 10) / 10,
+        windowEndMin: Math.round(Math.min(KOL_MAX_MIN, win.endMin) * 10) / 10,
+        windowMidMin: Math.round(mid * 10) / 10,
+        windowStartSec,
+        windowMidSec: shillTsSec + Math.round(mid * 60),
+        windowEndSec,
+        windowStatus: nowSec < windowStartSec ? "upcoming" : nowSec <= windowEndSec ? "active" : "passed",
+        recent7d: shillTsSec >= cutoff7d,
+      });
+      if (signals.length >= MAX_KOL_SIGNALS) break;
+    }
   }
 
-  // Compute headline across recent 7d signals (or all signals if none in 7d)
-  const pool = signals.filter((s) => s.recent7d);
-  const activePool = pool.length ? pool : signals;
-
-  const wSum = activePool.reduce((acc, s) => acc + Math.max(1, Math.min(s.scored, 50)), 0);
-  const headlineMin =
-    activePool.reduce((acc, s) => acc + s.medTimeToPeakMin * Math.max(1, Math.min(s.scored, 50)), 0) /
-    Math.max(1, wSum);
-  const headlinePeakRet =
-    activePool.reduce((acc, s) => acc + s.medPeakRet * Math.max(1, Math.min(s.scored, 50)), 0) /
-    Math.max(1, wSum);
-  const headlineRet24h =
-    activePool.reduce((acc, s) => acc + s.medRet24h * Math.max(1, Math.min(s.scored, 50)), 0) /
-    Math.max(1, wSum);
-
   return {
+    ...base,
     totalCallsAllTime: shills.length,
     recent7dCalls,
     uniqueKols7d: recentSet.size,
     uniqueKolsAllTime: allSet.size,
     signals,
-    headlineMin: Math.round(headlineMin),
-    headlinePeakRet: Math.round(headlinePeakRet * 1000) / 1000,
-    headlineRet24h: Math.round(headlineRet24h * 1000) / 1000,
-    priorUsed: activePool.some((s) => s.usedPrior),
+    headline: signals[0] ?? null,
   };
 }
+
+export { pooledHdrWidth, pooledHistogram };

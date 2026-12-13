@@ -5,11 +5,13 @@ import {
   clusterSellWalls,
   computeWalletHabit,
   DEFAULT_POPULATION_PRIOR_MULT,
+  describeHolders,
   projectWhales,
   shrinkHabitMultiple,
 } from "../src/lib/whales.ts";
-import { buildKolSummary, DEFAULT_KOL_PRIOR } from "../src/lib/kol-timing.ts";
-import { computeCrowdOdds } from "../src/lib/crowd.ts";
+import { buildKolSummary, emptyKolSummary, pooledHdrWidth, pooledHistogram, toPooledCounts } from "../src/lib/kol-timing.ts";
+import { c2Eligibility, crowdHold, holdBucket } from "../src/lib/crowd.ts";
+import { fmtWindow } from "../src/lib/format.ts";
 import { buildVerdict } from "../src/lib/verdict.ts";
 import { budgetLevel, restAllowed } from "../src/lib/budget.ts";
 
@@ -115,144 +117,138 @@ test("projectWhales & clusterSellWalls separate in-sell-zone and above-price wal
   assert.equal(nextWall.liquidityRatio, 0.7); // 140k / 200k
 });
 
-test("buildKolSummary shrinks low-sample KOLs and classifies windows", () => {
+test("buildKolSummary uses K3 windows: per-KOL with >= 10 resolved calls, pooled otherwise; no peak size", () => {
   const nowSec = 1_700_000_000;
   const shills = [
     { id: 1, channel: "bigkol", ts: new Date((nowSec - 20 * 60) * 1000).toISOString() },
     { id: 2, channel: "tinykol", ts: new Date((nowSec - 10 * 60) * 1000).toISOString() },
+    { id: 3, channel: "bigkol", ts: new Date((nowSec - 9 * 86400) * 1000).toISOString() },
   ];
-  const timingMap = new Map([
-    [
-      "bigkol",
-      {
-        channel: "bigkol",
-        x_username: "bigkol_x",
-        x_display_name: "Big KOL",
-        x_pfp_url: null,
-        tg_title: null,
-        tg_photo_url: null,
-        scored: 50,
-        med_time_to_peak_min: 30,
-        p25_time_to_peak_min: 10,
-        p75_time_to_peak_min: 60,
-        med_peak_ret: 0.6,
-        med_ret_24h: -0.5,
-      },
-    ],
-    [
-      "tinykol",
-      {
-        channel: "tinykol",
-        x_username: null,
-        x_display_name: null,
-        x_pfp_url: null,
-        tg_title: "Tiny Calls",
-        tg_photo_url: null,
-        scored: 2,
-        med_time_to_peak_min: 5,
-        p25_time_to_peak_min: 1,
-        p75_time_to_peak_min: 15,
-        med_peak_ret: 1.0,
-        med_ret_24h: -0.8,
-      },
-    ],
-  ]);
-
-  const summary = buildKolSummary(
+  const pooled = pooledHistogram([...Array(500).fill(5), ...Array(100).fill(600)]);
+  const summary = buildKolSummary({
     shills,
-    timingMap,
-    new Map([[1, 0.001]]),
-    [[nowSec - 600, 0.002, 0.0022, 0.0019, 0.002, 1000]],
-    DEFAULT_KOL_PRIOR,
+    profiles: new Map([["bigkol", { channel: "bigkol", x_username: "bigkol_x", x_display_name: "Big KOL", x_pfp_url: null, tg_title: null, tg_photo_url: null }]]),
+    ttpByChannel: new Map([
+      ["bigkol", Array(40).fill(900)],
+      ["tinykol", [600, 700, 800]],
+    ]),
+    pooled,
+    outcomePriceByShillId: new Map([[1, 0.001]]),
+    candles: [[nowSec - 600, 0.002, 0.0022, 0.0019, 0.002, 1000]],
     nowSec,
-  );
-
+  });
+  assert.equal(summary.totalCallsAllTime, 3);
   assert.equal(summary.recent7dCalls, 2);
+  assert.equal(summary.uniqueKolsAllTime, 2);
+  assert.equal(summary.signals.length, 2); // latest call per KOL
+  assert.equal(summary.headline?.channel, "tinykol"); // most recent call
   const big = summary.signals.find((s) => s.channel === "bigkol")!;
   const tiny = summary.signals.find((s) => s.channel === "tinykol")!;
-  assert.equal(big.usedPrior, false);
-  assert.equal(big.medTimeToPeakMin, 30);
-  assert.equal(big.windowStatus, "active"); // 20m elapsed, window [10m, 60m]
-  assert.equal(tiny.usedPrior, true);
-  assert.ok(tiny.medTimeToPeakMin > 30); // shrunk heavily toward 45m prior
+  assert.equal(big.source, "kol");
+  assert.equal(big.nHistory, 40);
+  assert.ok(big.windowStartMin > tiny.windowStartMin, "late-peaking KOL window sits later");
+  assert.ok(big.windowEndMin <= 1440);
+  assert.equal(big.windowStatus, "upcoming"); // 20 min after the call, window starts later
+  assert.equal(big.priceAtCall, 0.001);
+  assert.equal(tiny.source, "pooled");
   assert.equal(tiny.priceAtCall, 0.002); // looked up from candles
+  assert.deepEqual(
+    { s: summary.pooledWindow?.startMin, e: summary.pooledWindow?.endMin },
+    { s: tiny.windowStartMin, e: tiny.windowEndMin },
+  );
+  assert.ok(!("medPeakRet" in big) && !("projectedPeakPriceUsd" in big));
+  // windows share the pooled HDR50 width in log1p space
+  const w = (x: { windowStartMin: number; windowEndMin: number }) => Math.log1p(x.windowEndMin) - Math.log1p(x.windowStartMin);
+  assert.ok(Math.abs(w(tiny) - pooledHdrWidth(pooled)) < 0.01);
 });
 
-test("computeCrowdOdds matches age and mcap bucket only for <48h pump.fun graduates", () => {
-  const now = Date.parse("2026-12-13T12:00:00Z");
-  const rows = [
-    { age_bucket: "0-1h", mcap_bucket: "30k-60k", n: 267, held_count: 73, held_pct: 0.2734, med_ret: -0.68, p25_ret: -0.94, p75_ret: 0.1 },
-    { age_bucket: "0-1h", mcap_bucket: "all", n: 2275, held_count: 623, held_pct: 0.2738, med_ret: -0.9, p25_ret: -0.95, p75_ret: 0.15 },
-  ];
-  const fresh = computeCrowdOdds({
-    isPumpfun: true,
-    graduatedAt: "2026-12-13T11:30:00Z",
-    mcapUsd: 45_000,
-    rows,
-    nowMs: now,
+test("buildKolSummary without a pooled histogram returns counts but no windows", () => {
+  const s = buildKolSummary({
+    shills: [{ id: 1, channel: "a", ts: new Date().toISOString() }],
+    profiles: new Map(),
+    ttpByChannel: new Map(),
+    pooled: toPooledCounts(null),
+    outcomePriceByShillId: new Map(),
+    candles: [],
   });
-  assert.equal(fresh.applicable, true);
-  assert.equal(fresh.ageBucket, "0-1h");
-  assert.equal(fresh.mcapBucket, "30k-60k");
-  assert.equal(fresh.heldPct, 0.2734);
-
-  const stale = computeCrowdOdds({
-    isPumpfun: true,
-    graduatedAt: "2026-12-10T00:00:00Z",
-    mcapUsd: 45_000,
-    rows,
-    nowMs: now,
-  });
-  assert.equal(stale.applicable, false);
+  assert.equal(s.totalCallsAllTime, 1);
+  assert.equal(s.signals.length, 0);
+  assert.equal(s.headline, null);
 });
 
-test("buildVerdict composes concise multi-layer sentence", () => {
+test("C2 hold buckets and eligibility", () => {
+  assert.equal(holdBucket(0.05), "low");
+  assert.equal(holdBucket(0.1799), "low");
+  assert.equal(holdBucket(0.18), "medium");
+  assert.equal(holdBucket(0.399), "medium");
+  assert.equal(holdBucket(0.4), "high");
+  assert.equal(holdBucket(Number.NaN), "low");
+  assert.equal(c2Eligibility(null).ok, false);
+  const pod = { mint: "M", launchpad: "pumpfun", graduated_at: "2026-12-13T00:00:00Z", ttg_s: 600, p0: 0.00003, mayhem: false, curve: "C", pool: "P" };
+  assert.equal(c2Eligibility(pod).ok, true);
+  assert.equal(c2Eligibility({ ...pod, p0: null }).ok, false);
+  assert.equal(c2Eligibility({ ...pod, launchpad: "bonk" }).ok, false);
+  const now = Date.parse("2026-12-13T02:00:00Z");
+  const h = crowdHold({ status: "ok", prob: 0.55, graduatedAt: pod.graduated_at, nowMs: now });
+  assert.equal(h.bucket, "high");
+  assert.equal(h.minutesSinceGraduation, 120);
+  assert.equal(h.outcomeWindowPassed, true);
+  assert.ok(!("prob" in h), "precise probability is not exposed");
+  const nd = crowdHold({ status: "no_data", reason: "x" });
+  assert.equal(nd.bucket, null);
+});
+
+test("describeHolders reports underwater share, cost basis and past exits (descriptive only)", () => {
+  const habit = (nClosed: number, med: number | null) => ({
+    wallet: "w", totalTokens: 10, nEvaluated: 10, nClosed, nWins: 2, medExitMult: med, tpMedMult: null, tpP25: null, tpP75: null,
+    effectiveMult: 1.85, usedPrior: true, winRate: null, ridesToZeroRate: null,
+  });
+  const proj = projectWhales(
+    [
+      { rank: 1, wallet: "A", label: null, source: "top_holders", balance: 1, supplyPct: 5, valueUsd: 100, avgBuyPriceUsd: 2, unrealizedPnlPct: null, habit: habit(5, 0.8) },
+      { rank: 2, wallet: "B", label: null, source: "top_holders", balance: 1, supplyPct: 3, valueUsd: 90, avgBuyPriceUsd: 0.5, unrealizedPnlPct: null, habit: habit(4, 2) },
+      { rank: 3, wallet: "C", label: null, source: "top_holders", balance: 1, supplyPct: 1, valueUsd: 80, avgBuyPriceUsd: 1.5, unrealizedPnlPct: null, habit: habit(1, 9) },
+    ],
+    1,
+  );
+  const d = describeHolders(proj, 1);
+  assert.equal(d.profiled, 3);
+  assert.equal(d.underwaterCount, 2); // A (cost 2) and C (cost 1.5) above price 1
+  assert.equal(d.underwaterSupplyPct, 6);
+  assert.equal(d.medianCostBasisUsd, 1.5);
+  assert.equal(d.holdersWithExitHistory, 2); // C has < 3 closed tokens
+  assert.equal(d.medianPastExitMult, 1.4);
+});
+
+test("buildVerdict uses only supported claims (K3 timing, C2 bucket, descriptive holders)", () => {
+  const nowSec = 1_700_000_000;
+  const kols = buildKolSummary({
+    shills: [{ id: 1, channel: "bigkol", ts: new Date((nowSec - 600) * 1000).toISOString() }],
+    profiles: new Map([["bigkol", { channel: "bigkol", x_username: null, x_display_name: "Big KOL", x_pfp_url: null, tg_title: null, tg_photo_url: null }]]),
+    ttpByChannel: new Map([["bigkol", Array(40).fill(30)]]),
+    pooled: pooledHistogram([...Array(500).fill(5), ...Array(100).fill(600)]),
+    outcomePriceByShillId: new Map(),
+    candles: [],
+    nowSec,
+  });
   const res = buildVerdict({
-    nextWall: {
-      id: "wall-1",
-      lowPriceUsd: 0.0013,
-      highPriceUsd: 0.0015,
-      centerPriceUsd: 0.00138,
-      pctFromCurrent: 0.38,
-      inSellZone: false,
-      supplyPct: 14,
-      valueUsd: 120_000,
-      liquidityRatio: 0.6,
-      whaleCount: 4,
-      weightedHabitMult: 3.1,
-      wallets: ["A", "B"],
-    },
-    inSellZoneSupplyPct: 2,
-    analyzedWhales: 12,
-    kols: {
-      totalCallsAllTime: 3,
-      recent7dCalls: 2,
-      uniqueKols7d: 2,
-      uniqueKolsAllTime: 2,
-      signals: [],
-      headlineMin: 40,
-      headlinePeakRet: 0.6,
-      headlineRet24h: -0.5,
-      priorUsed: false,
-    },
-    crowd: {
-      applicable: true,
-      graduatedAt: "2026-12-13T00:00:00Z",
-      ageHours: 0.5,
-      ageBucket: "0-1h",
-      mcapBucket: "30k-60k",
-      n: 267,
-      heldCount: 73,
-      heldPct: 0.28,
-      medRet: -0.68,
-      p25Ret: -0.94,
-      p75Ret: 0.1,
-    },
+    kols,
+    crowd: crowdHold({ status: "ok", prob: 0.1, graduatedAt: "2026-12-13T00:00:00Z" }),
+    history: { profiled: 20, underwaterCount: 14, underwaterSupplyPct: 9, profiledSupplyPct: 20, medianCostBasisUsd: 1, medianCostVsPrice: -0.2, medianPastExitMult: 1.1, holdersWithExitHistory: 12 },
   });
-  assert.match(res.verdict, /Top holders' past exits cluster at ~3\.10x their entry \(\+38% from here, 14\.0% supply\)/);
-  assert.match(res.verdict, /KOL past-call pattern: median peak ~40 min/);
-  assert.match(res.verdict, /28% of similar past grads held/);
-  assert.match(res.verdict, /historical pattern, not a forecast/);
+  assert.match(res.verdict, /^Big KOL's past calls usually peaked \S+–\S+ after posting/);
+  assert.match(res.verdict, /Hold odds at graduation: LOW/);
+  assert.match(res.verdict, /14 of 20 top holders underwater/);
+  assert.doesNotMatch(res.verdict, /forecast|predict|will sell|sell zone|wall|\+\d+% peak/i);
+  const empty = buildVerdict({ kols: emptyKolSummary(), crowd: crowdHold({ status: "no_data" }), history: { profiled: 0, underwaterCount: 0, underwaterSupplyPct: 0, profiledSupplyPct: 0, medianCostBasisUsd: null, medianCostVsPrice: null, medianPastExitMult: null, holdersWithExitHistory: 0 } });
+  assert.match(empty.verdict, /No tracked callers/);
+});
+
+test("fmtWindow renders compact window edges", () => {
+  assert.equal(fmtWindow(25, 541.2), "25m–9h");
+  assert.equal(fmtWindow(0, 26.3), "0–26m");
+  assert.equal(fmtWindow(5, 163), "5m–2h 43m");
+  assert.equal(fmtWindow(52, 1440), "52m–24h");
 });
 
 test("budget guard enforces 80k cap", () => {

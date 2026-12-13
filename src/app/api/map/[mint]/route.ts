@@ -81,7 +81,7 @@ export async function GET(
     return NextResponse.json(
       {
         ok: false,
-        error: err instanceof Error ? err.message : "Failed to build sell map",
+        error: err instanceof Error ? err.message : "Failed to load token",
         code: "INTERNAL_ERROR",
       },
       { status: 500 },

@@ -1,4 +1,4 @@
-import type { SellWall, WalletHabit, WhaleProjection } from "./types";
+import type { HolderHistory, SellWall, WalletHabit, WhaleProjection } from "./types";
 
 // Quote assets, stablecoins, LSTs & major wrapped bluechips excluded from take-profit habit math
 export const EXCLUDED_HABIT_MINTS = new Set<string>([
@@ -333,4 +333,30 @@ export function clusterSellWalls(
   const nextWall = aboveWalls[0] ?? belowWalls[0] ?? null;
 
   return { walls, nextWall };
+}
+
+/**
+ * Descriptive facts about today's profiled top holders (no prediction):
+ * who is underwater vs their own cost basis, median cost basis vs price, and their own past exit multiples.
+ */
+export function describeHolders(projections: WhaleProjection[], currentPriceUsd: number): HolderHistory {
+  const withCost = projections.filter((p) => p.avgBuyPriceUsd > 0);
+  const under = currentPriceUsd > 0 ? withCost.filter((p) => p.avgBuyPriceUsd > currentPriceUsd) : [];
+  const costs = withCost.map((p) => p.avgBuyPriceUsd).sort((a, b) => a - b);
+  const medCost = percentile(costs, 0.5);
+  const exits = withCost
+    .filter((p) => p.habit.nClosed >= MIN_TP_SAMPLES && p.habit.medExitMult != null)
+    .map((p) => p.habit.medExitMult as number)
+    .sort((a, b) => a - b);
+  const round2 = (v: number) => Math.round(v * 100) / 100;
+  return {
+    profiled: withCost.length,
+    underwaterCount: under.length,
+    underwaterSupplyPct: round2(under.reduce((s, p) => s + p.supplyPct, 0)),
+    profiledSupplyPct: round2(withCost.reduce((s, p) => s + p.supplyPct, 0)),
+    medianCostBasisUsd: medCost,
+    medianCostVsPrice: medCost && currentPriceUsd > 0 ? currentPriceUsd / medCost - 1 : null,
+    medianPastExitMult: exits.length ? round2(percentile(exits, 0.5) as number) : null,
+    holdersWithExitHistory: exits.length,
+  };
 }

@@ -12,14 +12,14 @@ const MCP_INFO = {
   name: "wump-mcp",
   version: "1.0.0",
   description:
-    "Free read-only Solana holder exit-habit analytics (past exit habits of today's top holders, KOL past-call patterns, pump.fun graduation history). Historical — not a prediction. Data by Coingecko API.",
+    "Free read-only Solana token report: when the KOLs who called a token usually saw their calls peak (per-caller timing windows), pump.fun graduation hold odds (LOW/MED/HIGH), and descriptive top-holder cost-basis facts. Data by Coingecko API.",
 };
 
 const TOOLS = [
   {
-    name: "sell_map",
+    name: "token_report",
     description:
-      "Inspect where a Solana token's current top holders took profit on past tokens (their own history), plus tracked KOL past-call timing patterns and pump.fun graduation history. Descriptive historical patterns only — not a prediction or financial advice. Accepts a Solana mint address or pump.fun/DexScreener/GMGN URL. Data by Coingecko API.",
+      "For a Solana token: (1) each tracked Telegram KOL who called it and the window after posting in which that KOL's past calls usually peaked (timing only; tested on 4,544 held-out calls: 57% vs 45% for a same-width all-KOL window); (2) for pump.fun graduates in the POD feed, the odds it held its graduation price 1 h later, judged at graduation, as LOW/MED/HIGH (Brier skill +16% on held-out graduations); (3) descriptive facts about today's top holders (underwater count, cost basis, past exit multiples; not a prediction of where they sell). Accepts a mint or pump.fun/DexScreener/GMGN URL. Not financial advice. Data by Coingecko API.",
     inputSchema: {
       type: "object",
       properties: {
@@ -91,7 +91,8 @@ export async function POST(req: NextRequest) {
   if (method === "tools/call") {
     const toolName = String(body.params?.name ?? "");
     const args = (body.params?.arguments ?? {}) as Record<string, unknown>;
-    if (toolName !== "sell_map") {
+    // "sell_map" kept as an unlisted alias for early clients
+    if (toolName !== "token_report" && toolName !== "sell_map") {
       return NextResponse.json({
         jsonrpc: "2.0",
         id,
@@ -169,36 +170,37 @@ export async function POST(req: NextRequest) {
       symbol: map.token.symbol,
       name: map.token.name,
       priceUsd: map.token.priceUsd,
-      liquidityUsd: map.token.liquidityUsd,
+      marketCapUsd: map.token.marketCapUsd,
       verdict: map.verdict,
-      walls: map.whales.walls.map((w) => ({
-        centerPriceUsd: w.centerPriceUsd,
-        pctFromCurrent: w.pctFromCurrent,
-        inSellZone: w.inSellZone,
-        supplyPct: w.supplyPct,
-        valueUsd: w.valueUsd,
-        liquidityRatio: w.liquidityRatio,
-        whaleCount: w.whaleCount,
-        weightedHabitMult: w.weightedHabitMult,
-      })),
-      kols: {
-        recent7dCalls: map.kols.recent7dCalls,
+      callers: {
         totalCallsAllTime: map.kols.totalCallsAllTime,
-        headlineMin: map.kols.headlineMin,
-        headlinePeakRet: map.kols.headlinePeakRet,
-        headlineRet24h: map.kols.headlineRet24h,
+        recent7dCalls: map.kols.recent7dCalls,
+        windows: map.kols.signals.map((k) => ({
+          kol: k.displayName,
+          channel: k.channel,
+          calledAt: k.shillTs,
+          pastCallsPeakedMinutesAfterPosting: [Math.round(k.windowStartMin), Math.round(k.windowEndMin)],
+          windowSource: k.source === "kol" ? `this KOL's ${k.nHistory} resolved calls (shrunk toward all KOLs)` : "all-KOL window (fewer than 10 resolved calls)",
+          windowStatus: k.windowStatus,
+        })),
+        allKolWindowMinutes: map.kols.pooledWindow
+          ? [Math.round(map.kols.pooledWindow.startMin), Math.round(map.kols.pooledWindow.endMin)]
+          : null,
       },
-      crowd: map.crowd.applicable
-        ? {
-            ageBucket: map.crowd.ageBucket,
-            mcapBucket: map.crowd.mcapBucket,
-            heldPct: map.crowd.heldPct,
-            sampleSize: map.crowd.n,
-          }
-        : null,
+      holdOdds:
+        map.crowd.status === "ok"
+          ? {
+              bucket: map.crowd.bucket,
+              meaning: "odds the token held its graduation price 1 h after graduation, judged at graduation",
+              graduatedAt: map.crowd.graduatedAt,
+              outcomeAlreadyHappened: map.crowd.outcomeWindowPassed,
+            }
+          : { bucket: null, reason: map.crowd.reason ?? "no data" },
+      holders: map.whales.history,
       computedAt: map.computedAt,
       cached: map.cached,
-      disclaimer: "Historical pattern — not a prediction or financial advice.",
+      method: "https://wump.vercel.app/docs (pre-registered results at /accuracy)",
+      disclaimer: "Past patterns, not financial advice. Holder exit levels were tested and did not predict sells (0.8x random).",
       attribution: "Data by Coingecko API (https://www.coingecko.com/en/api)",
     };
 

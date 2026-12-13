@@ -1,10 +1,18 @@
 import { ImageResponse } from "next/og";
 import { supaSelect } from "@/lib/db";
-import { fmtPct, fmtPrice, fmtSupplyPct, ipfsGateway, isMint, sym } from "@/lib/format";
+import { fmtPrice, fmtWindow, ipfsGateway, isMint, sym } from "@/lib/format";
 import { buildVerdict } from "@/lib/verdict";
 import type { SellMap } from "@/lib/types";
 
-export const alt = "Wump Solana holder exit-habit history";
+export const alt = "wump: when callers usually dump, and will it hold";
+
+const L1440 = Math.log1p(1440);
+const xPct = (min: number) => Math.round((Math.log1p(Math.max(0, Math.min(1440, min))) / L1440) * 1000) / 10;
+const HOLD: Record<string, { label: string; color: string }> = {
+  low: { label: "LOW", color: "#ff3d9a" },
+  medium: { label: "MED", color: "#f6c235" },
+  high: { label: "HIGH", color: "#b8f53a" },
+};
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -41,20 +49,20 @@ export default async function Image({ params }: { params: Promise<{ mint: string
       ).catch(() => [])
     : [];
 
-  const map = rows[0]?.payload ?? null;
+  const payload = rows[0]?.payload ?? null;
+  const map = payload?.schemaVersion === 2 ? payload : null;
   const symbol = sym(map?.token.symbol ?? mint.slice(0, 6));
   const priceStr = map?.token.priceUsd ? fmtPrice(map.token.priceUsd) : "";
   const verdict = map
-    ? buildVerdict({
-        nextWall: map.whales.nextWall,
-        inSellZoneSupplyPct: map.whales.inSellZoneSupplyPct,
-        analyzedWhales: map.whales.analyzedCount,
-        kols: map.kols,
-        crowd: map.crowd,
-      }).verdict
-    : "Paste any Solana token on wump to inspect past exit habits of today's top holders. Historical — not a prediction.";
-  const walls = (map?.whales.walls ?? []).slice(0, 4);
-  const maxSupply = Math.max(10, ...walls.map((w) => w.supplyPct));
+    ? buildVerdict({ kols: map.kols, crowd: map.crowd, history: map.whales.history }).verdict
+    : "Paste any Solana token on wump: see when the callers who posted it usually saw their calls peak, and whether fresh graduates tend to hold.";
+  const head = map?.kols.headline ?? null;
+  const win = head
+    ? { s: head.windowStartMin, e: head.windowEndMin, who: head.source === "kol" ? head.displayName : "all tracked callers" }
+    : map?.kols.pooledWindow
+      ? { s: map.kols.pooledWindow.startMin, e: map.kols.pooledWindow.endMin, who: "all tracked callers" }
+      : null;
+  const hold = map?.crowd.bucket ? HOLD[map.crowd.bucket] : null;
   const logoUrl = await fetchLogoDataUri(map?.token.image);
 
   return new ImageResponse(
@@ -77,7 +85,7 @@ export default async function Image({ params }: { params: Promise<{ mint: string
             <div style={{ fontSize: 54, fontWeight: 900, color: "#b8f53a", letterSpacing: -1 }}>
               wump
             </div>
-            <div style={{ fontSize: 24, color: "#8e9cc7" }}>past exit habits of top holders</div>
+            <div style={{ fontSize: 24, color: "#8e9cc7" }}>know when callers dump</div>
           </div>
           {priceStr ? (
             <div
@@ -147,7 +155,7 @@ export default async function Image({ params }: { params: Promise<{ mint: string
               }}
             >
               <div style={{ fontSize: 18, fontWeight: 800, color: "#b8f53a", letterSpacing: 2 }}>
-                HISTORICAL PATTERN SUMMARY
+                WUMP SAYS
               </div>
               <div
                 style={{
@@ -162,7 +170,7 @@ export default async function Image({ params }: { params: Promise<{ mint: string
             </div>
           </div>
 
-          {/* Right: Mini Sell-Wall Ladder */}
+          {/* Right: caller window timeline + hold odds */}
           <div
             style={{
               display: "flex",
@@ -175,41 +183,60 @@ export default async function Image({ params }: { params: Promise<{ mint: string
               justifyContent: "space-between",
             }}
           >
-            <div style={{ fontSize: 18, fontWeight: 800, color: "#f6c235", letterSpacing: 1.5 }}>
-              HISTORICAL EXIT CLUSTERS
+            <div style={{ fontSize: 18, fontWeight: 800, color: "#38bdf8", letterSpacing: 1.5, display: "flex" }}>
+              WHEN CALLERS USUALLY DUMP
             </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 12, flex: 1, justifyContent: "center" }}>
-              {walls.length > 0 ? (
-                [...walls]
-                  .sort((a, b) => b.centerPriceUsd - a.centerPriceUsd)
-                  .map((w) => {
-                    const widthPct = Math.min(100, Math.max(14, Math.round((w.supplyPct / maxSupply) * 100)));
-                    const barColor = w.inSellZone ? "#ff3d9a" : "#f6c235";
-                    return (
-                      <div key={w.id} style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 20, fontWeight: 700 }}>
-                          <span style={{ color: "#eef3ff" }}>{fmtPrice(w.centerPriceUsd)}</span>
-                          <span style={{ color: barColor }}>
-                            {`${fmtSupplyPct(w.supplyPct)} · ${w.inSellZone ? "AT/BELOW SPOT" : fmtPct(w.pctFromCurrent, 0)}`}
-                          </span>
-                        </div>
-                        <div style={{ width: "100%", height: 14, background: "#0c1327", borderRadius: 8, display: "flex", overflow: "hidden" }}>
-                          <div style={{ width: `${widthPct}%`, height: "100%", background: barColor, borderRadius: 8 }} />
-                        </div>
-                      </div>
-                    );
-                  })
-              ) : (
-                <div style={{ fontSize: 22, color: "#8e9cc7" }}>
-                  Past exit multiples of today&apos;s top holders mapped on-demand
+            {win ? (
+              <div style={{ display: "flex", flexDirection: "column", marginTop: 8 }}>
+                <div style={{ fontSize: 44, fontWeight: 900, color: "#eef3ff", display: "flex" }}>{fmtWindow(win.s, win.e)}</div>
+                <div style={{ fontSize: 18, color: "#8e9cc7", display: "flex" }}>
+                  {`after posting · ${win.who.slice(0, 28)}`}
                 </div>
-              )}
-            </div>
-
-            <div style={{ fontSize: 16, color: "#8e9cc7", display: "flex", justifyContent: "space-between" }}>
-              <span>{map ? `${map.whales.analyzedCount} whales profiled` : "Solana on-chain"}</span>
-              <span>{map && map.kols.recent7dCalls > 0 ? `${map.kols.recent7dCalls} KOL calls (7d)` : "Free MCP + Web"}</span>
+                <div style={{ position: "relative", marginTop: 18, height: 26, background: "#0c1327", borderRadius: 8, display: "flex" }}>
+                  <div
+                    style={{
+                      position: "absolute",
+                      left: `${xPct(win.s)}%`,
+                      width: `${Math.max(2, xPct(win.e) - xPct(win.s))}%`,
+                      top: 0,
+                      bottom: 0,
+                      background: "rgba(56, 189, 248, 0.75)",
+                      borderRadius: 8,
+                    }}
+                  />
+                </div>
+                <div style={{ position: "relative", height: 22, fontSize: 15, color: "#8e9cc7", marginTop: 6, display: "flex" }}>
+                  {[
+                    { t: "call", m: 0 },
+                    { t: "10m", m: 10 },
+                    { t: "1h", m: 60 },
+                    { t: "6h", m: 360 },
+                    { t: "24h", m: 1440 },
+                  ].map((k) => (
+                    <span key={k.t} style={{ position: "absolute", left: `${Math.min(92, xPct(k.m))}%`, display: "flex" }}>
+                      {k.t}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div style={{ fontSize: 22, color: "#8e9cc7", display: "flex" }}>No tracked caller yet</div>
+            )}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 14 }}>
+              <div style={{ fontSize: 18, fontWeight: 800, color: "#8e9cc7", letterSpacing: 1.5, display: "flex" }}>WILL IT HOLD?</div>
+              <div
+                style={{
+                  display: "flex",
+                  fontSize: 32,
+                  fontWeight: 900,
+                  color: hold ? hold.color : "#8e9cc7",
+                  border: `3px solid ${hold ? hold.color : "#233362"}`,
+                  borderRadius: 14,
+                  padding: "2px 16px",
+                }}
+              >
+                {hold ? hold.label : "no data"}
+              </div>
             </div>
           </div>
         </div>
@@ -225,7 +252,7 @@ export default async function Image({ params }: { params: Promise<{ mint: string
             color: "#8e9cc7",
           }}
         >
-          <span>Historical — not a prediction · Data by Coingecko API · Solana via Helius</span>
+          <span>Past patterns, not advice · Data by Coingecko API · Solana via Helius</span>
           <span style={{ color: "#b8f53a", fontWeight: 700 }}>wump</span>
         </div>
       </div>

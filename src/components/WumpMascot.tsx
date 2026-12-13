@@ -10,7 +10,7 @@ function hashHue(s: string) {
 
 /**
  * Original Wump mascot SVG (adapted from POD's coin-buddy character):
- * A bold gold-and-navy whale-radar coin character scanning for sell walls.
+ * A bold gold-and-navy radar coin character (the wump mascot).
  */
 export default function WumpMascot({
   size = 64,
@@ -50,7 +50,7 @@ export default function WumpMascot({
         strokeWidth="3"
         strokeLinejoin="round"
       />
-      {/* Left arm holding mini sell-wall chart sign */}
+      {/* Left arm holding a mini chart sign */}
       <path d="M28 66 C18 66 14 72 12 79" stroke="#070b17" strokeWidth="9" fill="none" strokeLinecap="round" />
       <path d="M28 66 C18 66 14 72 12 79" stroke={`url(#wg${uid})`} strokeWidth="5" fill="none" strokeLinecap="round" />
       <circle cx="11" cy="81" r="6" fill="#eef3ff" stroke="#070b17" strokeWidth="2.5" />

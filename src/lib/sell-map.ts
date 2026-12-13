@@ -1,13 +1,13 @@
 import { cgGet, createCallStats, flushCallStats } from "./cg.ts";
-import { computeCrowdOdds, type RawCrowdOddsRow } from "./crowd.ts";
-import { supaSelect, wumpIngest } from "./db.ts";
+import type { PodGradRow } from "./crowd.ts";
+import { getCrowdHold } from "./crowd-live.ts";
+import { refreshKolTtp, supaSelect, wumpIngest } from "./db.ts";
 import { sym } from "./format.ts";
 import { findProgramOwnedAccounts, getAssetMeta } from "./helius.ts";
 import {
   buildKolSummary,
-  DEFAULT_KOL_PRIOR,
-  type KolPriorRow,
-  type RawKolTimingRow,
+  toPooledCounts,
+  type KolProfileRow,
   type RawOutcomeRow,
   type RawShillRow,
 } from "./kol-timing.ts";
@@ -18,12 +18,14 @@ import {
   clusterSellWalls,
   computeWalletHabit,
   DEFAULT_POPULATION_PRIOR_MULT,
+  describeHolders,
   projectWhales,
   shrinkHabitMultiple,
   type HolderInput,
   type RawWalletTokenStat,
 } from "./whales.ts";
 
+export const SELL_MAP_SCHEMA_VERSION = 2; // 2 = K3 KOL windows + C2 hold odds + descriptive holders
 const MAP_TTL_MS = 20 * 60 * 1000; // 20 minutes
 const WALLET_TTL_MS = 7 * 24 * 3600 * 1000; // 7 days
 const MAX_WALLETS_TO_PROFILE = 22;
@@ -198,13 +200,31 @@ async function getPopulationPriorMult(): Promise<number> {
   return cachedPopulationPrior.value;
 }
 
+// Pooled K3 histogram (all KOLs, resolved calls). Refreshed in-database on demand (throttled to ~1/h), so the
+// preview needs no background worker. Cached per server instance for 10 minutes.
+let pooledCache: { counts: Float64Array | null; asOf: string | null; at: number } = { counts: null, asOf: null, at: 0 };
+
+async function getPooledTtp(): Promise<{ counts: Float64Array | null; asOf: string | null }> {
+  if (pooledCache.counts && Date.now() - pooledCache.at < 10 * 60 * 1000) return pooledCache;
+  const read = () =>
+    supaSelect<{ v: { counts?: number[]; asOf?: string }; updated_at: string }>(
+      "wump_kv?k=eq.kol_pooled_ttp_hist&select=v,updated_at&limit=1",
+    ).catch(() => []);
+  let rows = await read();
+  if (!rows[0] || Date.now() - Date.parse(rows[0].updated_at) > 60 * 60 * 1000) {
+    const r = await refreshKolTtp().catch(() => null);
+    if (r?.refreshed) rows = await read();
+  }
+  const counts = toPooledCounts(rows[0]?.v?.counts);
+  pooledCache = { counts, asOf: rows[0]?.v?.asOf ?? rows[0]?.updated_at ?? null, at: Date.now() };
+  return pooledCache;
+}
+
 function withFreshVerdict(map: SellMap): SellMap {
   const { verdict, parts } = buildVerdict({
-    nextWall: map.whales.nextWall,
-    inSellZoneSupplyPct: map.whales.inSellZoneSupplyPct,
-    analyzedWhales: map.whales.analyzedCount,
     kols: map.kols,
     crowd: map.crowd,
+    history: map.whales.history,
   });
   return { ...map, verdict, verdictParts: parts };
 }
@@ -216,7 +236,7 @@ export async function getCachedSellMap(mint: string): Promise<SellMap | null> {
   ).catch(() => []);
   if (!rows.length) return null;
   const row = rows[0];
-  if (Date.parse(row.expires_at) > Date.now()) {
+  if (row.payload?.schemaVersion === SELL_MAP_SCHEMA_VERSION && Date.parse(row.expires_at) > Date.now()) {
     return withFreshVerdict({ ...row.payload, cached: true });
   }
   return null;
@@ -245,8 +265,7 @@ export async function computeSellMap(
     heliusMeta,
     shillRows,
     podGradRows,
-    crowdRows,
-    kolPriorRows,
+    pooledTtp,
     popPriorMult,
   ] = await Promise.all([
     cgGet<CgTokenResponse>(
@@ -263,11 +282,10 @@ export async function computeSellMap(
     supaSelect<RawShillRow>(
       `shills?ca=eq.${encodeURIComponent(mint)}&select=id,channel,ts&order=ts.desc&limit=80`,
     ).catch(() => []),
-    supaSelect<{ mint: string; graduated_at: string | null; p0: number | null; pool: string | null }>(
-      `pod_graduations?mint=eq.${encodeURIComponent(mint)}&select=mint,graduated_at,p0,pool&limit=1`,
+    supaSelect<PodGradRow>(
+      `pod_graduations?mint=eq.${encodeURIComponent(mint)}&select=mint,launchpad,graduated_at,ttg_s,p0,mayhem,curve,pool&limit=1`,
     ).catch(() => []),
-    supaSelect<RawCrowdOddsRow>("wump_crowd_odds?select=*", 300).catch(() => []),
-    supaSelect<KolPriorRow>("wump_kol_prior?select=*&limit=1", 600).catch(() => []),
+    getPooledTtp(),
     getPopulationPriorMult(),
   ]);
 
@@ -276,7 +294,7 @@ export async function computeSellMap(
     const stale = await supaSelect<{ payload: SellMap }>(
       `wump_maps?mint=eq.${encodeURIComponent(mint)}&select=payload&limit=1`,
     ).catch(() => []);
-    if (stale.length) {
+    if (stale.length && stale[0].payload?.schemaVersion === SELL_MAP_SCHEMA_VERSION) {
       return withFreshVerdict({
         ...stale[0].payload,
         cached: true,
@@ -483,7 +501,9 @@ export async function computeSellMap(
   const uniqueKolChannels = [...new Set(shillRows.map((s) => s.channel))];
   const shillIds = shillRows.map((s) => s.id);
 
-  const [ohlcvRes, kolTimingRows, outcomeRows, ...pnlResults] = await Promise.all([
+  const channelIn = uniqueKolChannels.map((c) => encodeURIComponent(c)).join(",");
+  const crowdPromise = getCrowdHold(mint, podGrad, heliusCounts);
+  const [ohlcvRes, kolProfileRows, kolTtpRows, outcomeRows, ...pnlResults] = await Promise.all([
     poolAddress
       ? cgGet<CgOhlcvResponse>(
           `/onchain/networks/solana/pools/${poolAddress}/ohlcv/${ohlcvChoice.timeframe}?aggregate=${ohlcvChoice.aggregate}&limit=168`,
@@ -492,10 +512,15 @@ export async function computeSellMap(
         )
       : Promise.resolve(null),
     uniqueKolChannels.length
-      ? supaSelect<RawKolTimingRow>(
-          `wump_kol_timing?channel=in.(${uniqueKolChannels.map((c) => encodeURIComponent(c)).join(",")})&select=*`,
+      ? supaSelect<KolProfileRow>(
+          `wump_kol_timing?channel=in.(${channelIn})&select=channel,x_username,x_display_name,x_pfp_url,tg_title,tg_photo_url`,
         ).catch(() => [])
-      : Promise.resolve([]),
+      : Promise.resolve([] as KolProfileRow[]),
+    uniqueKolChannels.length
+      ? supaSelect<{ channel: string; ttp: number[] }>(
+          `wump_kol_ttp?channel=in.(${channelIn})&select=channel,ttp`,
+        ).catch(() => [])
+      : Promise.resolve([] as { channel: string; ttp: number[] }[]),
     shillIds.length
       ? supaSelect<RawOutcomeRow>(
           `outcomes?shill_id=in.(${shillIds.slice(0, 80).join(",")})&select=shill_id,price_at`,
@@ -571,53 +596,38 @@ export async function computeSellMap(
     .filter((c) => Array.isArray(c) && c.length >= 6 && Number.isFinite(c[0]) && c[4] > 0)
     .sort((a, b) => a[0] - b[0]);
 
-  // Build KOL dump-window summary
-  const timingMap = new Map(kolTimingRows.map((r) => [r.channel, r]));
+  // KOL peak-time windows (K3)
   const outcomePriceMap = new Map<number, number>();
   for (const o of outcomeRows) {
     if (o.price_at != null && Number(o.price_at) > 0) {
       outcomePriceMap.set(o.shill_id, Number(o.price_at));
     }
   }
-  const kolPrior: KolPriorRow = kolPriorRows[0]
-    ? {
-        scored: Number(kolPriorRows[0].scored),
-        med_time_to_peak_min: Number(kolPriorRows[0].med_time_to_peak_min),
-        p25_time_to_peak_min: Number(kolPriorRows[0].p25_time_to_peak_min),
-        p75_time_to_peak_min: Number(kolPriorRows[0].p75_time_to_peak_min),
-        med_peak_ret: Number(kolPriorRows[0].med_peak_ret),
-        med_ret_24h: Number(kolPriorRows[0].med_ret_24h),
-      }
-    : DEFAULT_KOL_PRIOR;
-
-  const kols = buildKolSummary(shillRows, timingMap, outcomePriceMap, bars, kolPrior);
-
-  // Build crowd odds (fresh pump.fun grads < 48h only)
-  const gradMcap =
-    podGrad?.p0 && Number(podGrad.p0) > 0
-      ? Number(podGrad.p0) * 1e9
-      : marketCapUsd;
-  const crowd = computeCrowdOdds({
-    isPumpfun,
-    graduatedAt,
-    mcapUsd: gradMcap,
-    rows: crowdRows,
+  const kols = buildKolSummary({
+    shills: shillRows,
+    profiles: new Map(kolProfileRows.map((r) => [r.channel, r])),
+    ttpByChannel: new Map(kolTtpRows.map((r) => [r.channel, (r.ttp ?? []).map(Number)])),
+    pooled: pooledTtp.counts,
+    outcomePriceByShillId: outcomePriceMap,
+    candles: bars,
+    dataAsOf: pooledTtp.asOf,
   });
+
+  // Crowd hold odds (C2) for pump.fun graduates in the POD feed; otherwise "no data"
+  const crowd = await crowdPromise;
+
+  // Descriptive holder facts
+  const history = describeHolders(projections, currentPrice);
 
   // Build one-line verdict
-  const { verdict, parts: verdictParts } = buildVerdict({
-    nextWall,
-    inSellZoneSupplyPct,
-    analyzedWhales: projections.length,
-    kols,
-    crowd,
-  });
+  const { verdict, parts: verdictParts } = buildVerdict({ kols, crowd, history });
 
   const computedAt = new Date().toISOString();
   const expiresAt = new Date(Date.now() + MAP_TTL_MS).toISOString();
   const heliusTotal = Object.values(heliusCounts).reduce((a, b) => a + b, 0);
 
   const sellMap: SellMap = {
+    schemaVersion: SELL_MAP_SCHEMA_VERSION,
     mint,
     computedAt,
     expiresAt,
@@ -641,6 +651,7 @@ export async function computeSellMap(
       walls,
       holders: projections,
       populationPriorMult: popPriorMult,
+      history,
     },
     kols,
     crowd,

@@ -73,18 +73,18 @@ export interface KolCallSignal {
   avatarUrl: string | null;
   shillTs: string; // ISO
   shillTsSec: number;
-  priceAtCall: number | null;
-  scored: number;
-  usedPrior: boolean;
-  medTimeToPeakMin: number;
-  p25TimeToPeakMin: number;
-  p75TimeToPeakMin: number;
-  medPeakRet: number;
-  medRet24h: number;
+  priceAtCall: number | null; // descriptive (price at the time of the call), never a target
+  /** Resolved past calls of this KOL (call ts <= now - 24h) used for the K3 window. */
+  nHistory: number;
+  /** "kol" = shrunk per-KOL window (n >= 10); "pooled" = all-KOL window (too few calls). */
+  source: "kol" | "pooled";
+  lambda: number;
+  windowStartMin: number;
+  windowEndMin: number;
+  windowMidMin: number; // log-time midpoint, marker only
   windowStartSec: number;
-  windowPeakSec: number;
+  windowMidSec: number;
   windowEndSec: number;
-  projectedPeakPriceUsd: number | null;
   windowStatus: "upcoming" | "active" | "passed";
   recent7d: boolean;
 }
@@ -95,28 +95,43 @@ export interface KolSummary {
   uniqueKols7d: number;
   uniqueKolsAllTime: number;
   signals: KolCallSignal[];
-  headlineMin: number | null;
-  headlinePeakRet: number | null;
-  headlineRet24h: number | null;
-  priorUsed: boolean;
+  /** Latest call (most relevant) — drives the hero line and the verdict. */
+  headline: KolCallSignal | null;
+  /** All-KOL 50% window (same width as every K3 window), for context. */
+  pooledWindow: { startMin: number; endMin: number } | null;
+  pooledCalls: number;
+  dataAsOf: string | null;
 }
 
-export interface CrowdOdds {
-  applicable: boolean;
-  reason?: string;
+export type HoldBucket = "low" | "medium" | "high";
+
+/** Crowd C2: odds the graduate held its graduation price 1 h later, judged at graduation. */
+export interface CrowdHold {
+  status: "ok" | "no_data" | "not_applicable";
+  reason: string | null;
+  bucket: HoldBucket | null;
   graduatedAt: string | null;
-  ageHours: number | null;
-  ageBucket: string | null;
-  mcapBucket: string | null;
-  n: number;
-  heldCount: number;
-  heldPct: number; // 0..1
-  medRet: number | null;
-  p25Ret: number | null;
-  p75Ret: number | null;
+  minutesSinceGraduation: number | null;
+  /** true once more than 1 h has passed since graduation: show as "at graduation the model said…". */
+  outcomeWindowPassed: boolean;
+  modelVersion: string | null;
+  cached: boolean;
+}
+
+/** Descriptive facts about today's top holders (no prediction). */
+export interface HolderHistory {
+  profiled: number;
+  underwaterCount: number;
+  underwaterSupplyPct: number; // of supply, sum over underwater profiled holders
+  profiledSupplyPct: number;
+  medianCostBasisUsd: number | null;
+  medianCostVsPrice: number | null; // price / median cost basis - 1
+  medianPastExitMult: number | null; // median over holders with >= 3 closed past tokens
+  holdersWithExitHistory: number;
 }
 
 export interface SellMap {
+  schemaVersion: number;
   mint: string;
   computedAt: string;
   expiresAt: string;
@@ -124,9 +139,9 @@ export interface SellMap {
   token: TokenMeta;
   verdict: string;
   verdictParts: {
-    whale: string | null;
     kol: string | null;
     crowd: string | null;
+    whale: string | null;
   };
   whales: {
     totalScanned: number;
@@ -144,9 +159,10 @@ export interface SellMap {
     walls: SellWall[];
     holders: WhaleProjection[];
     populationPriorMult: number;
+    history: HolderHistory;
   };
   kols: KolSummary;
-  crowd: CrowdOdds;
+  crowd: CrowdHold;
   candles: {
     timeframe: "minute" | "hour" | "day";
     aggregate: number;

@@ -54,7 +54,13 @@ export async function supaRpc<T = unknown>(fn: string, body: Record<string, unkn
 }
 
 export async function wumpIngest(
-  tbl: "wump_maps" | "wump_wallet_habits" | "wump_backtest_rows" | "wump_backtest_summary" | "wump_kv",
+  tbl:
+    | "wump_maps"
+    | "wump_wallet_habits"
+    | "wump_backtest_rows"
+    | "wump_backtest_summary"
+    | "wump_kv"
+    | "wump_crowd_features",
   rows: Record<string, unknown>[],
   conflict?: string,
 ): Promise<number> {
@@ -144,4 +150,11 @@ export async function getDbSize(): Promise<{ db_bytes: number; db_mb: number } |
   } catch {
     return null;
   }
+}
+
+/** Throttled in-DB rebuild of wump_kol_ttp + wump_kv['kol_pooled_ttp_hist'] (no-op if refreshed < 55 min ago). */
+export async function refreshKolTtp(minAgeSec = 3300): Promise<{ refreshed: boolean; nCalls?: number; nKols?: number } | null> {
+  const { ingestSecret } = getConfig();
+  if (!ingestSecret) return null;
+  return supaRpc("wump_refresh_kol_ttp", { secret: ingestSecret, p_min_age_sec: minAgeSec });
 }

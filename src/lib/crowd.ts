@@ -1,129 +1,63 @@
-import type { CrowdOdds } from "./types";
+// Crowd C2 display logic (pure). The model lives in crowd-model.ts (research port, passed TEST + CONFIRM).
+import type { CrowdHold, HoldBucket } from "./types.ts";
 
-export interface RawCrowdOddsRow {
-  age_bucket: string;
-  mcap_bucket: string;
-  n: number;
-  held_count: number;
-  held_pct: number;
-  med_ret: number | null;
-  p25_ret: number | null;
-  p75_ret: number | null;
+export const CROWD_MODEL_VERSION = "c2-v1 (L2 logit, lambda=10, n=2308)";
+
+/**
+ * Display buckets for P(price 1 h after graduation > graduation price).
+ * Chosen from the CONFIRM calibration deciles (results/crowd_CONFIRM.json): deciles with mean prediction < 0.18
+ * held 11% of the time, 0.18-0.40 held 20%, >= 0.40 held 51%. Display choice only - the tested claim is Brier/AUC.
+ */
+export const HOLD_LOW_BELOW = 0.18;
+export const HOLD_HIGH_FROM = 0.4;
+
+export function holdBucket(p: number): HoldBucket {
+  if (!(p >= HOLD_LOW_BELOW)) return "low";
+  return p >= HOLD_HIGH_FROM ? "high" : "medium";
 }
 
-export const FRESH_GRAD_MAX_HOURS = 48;
+export const HOLD_LABEL: Record<HoldBucket, string> = { low: "LOW", medium: "MED", high: "HIGH" };
 
-export function classifyAgeBucket(ageHours: number): "0-1h" | "1-6h" | "6-48h" | null {
-  if (!Number.isFinite(ageHours) || ageHours < 0 || ageHours > FRESH_GRAD_MAX_HOURS) return null;
-  if (ageHours < 1) return "0-1h";
-  if (ageHours < 6) return "1-6h";
-  return "6-48h";
+export interface PodGradRow {
+  mint: string;
+  launchpad: string | null;
+  graduated_at: string | null;
+  ttg_s: number | null;
+  p0: number | null;
+  mayhem: boolean | null;
+  curve: string | null;
+  pool: string | null;
 }
 
-export function classifyMcapBucket(mcapUsd: number | null | undefined): string {
-  if (mcapUsd == null || !Number.isFinite(mcapUsd) || mcapUsd <= 0) return "all";
-  if (mcapUsd < 30_000) return "<30k";
-  if (mcapUsd < 60_000) return "30k-60k";
-  if (mcapUsd < 150_000) return "60k-150k";
-  return ">150k";
+/** Whether the C2 model applies to this POD row (it was trained on pump.fun graduations with a known p0). */
+export function c2Eligibility(pod: PodGradRow | null): { ok: true } | { ok: false; status: CrowdHold["status"]; reason: string } {
+  if (!pod) return { ok: false, status: "no_data", reason: "Not in the POD pump.fun graduation feed" };
+  if (pod.launchpad && pod.launchpad !== "pumpfun") return { ok: false, status: "not_applicable", reason: "Model covers pump.fun graduates only" };
+  if (!pod.graduated_at || !Number.isFinite(Date.parse(pod.graduated_at))) return { ok: false, status: "no_data", reason: "Graduation time unknown" };
+  if (!(Number(pod.p0) > 0)) return { ok: false, status: "no_data", reason: "Graduation price unknown" };
+  if (!pod.curve) return { ok: false, status: "no_data", reason: "Bonding curve unknown" };
+  return { ok: true };
 }
 
-export function computeCrowdOdds(params: {
-  isPumpfun: boolean;
-  graduatedAt: string | null;
-  mcapUsd: number | null;
-  rows: RawCrowdOddsRow[];
+export function crowdHold(params: {
+  status: CrowdHold["status"];
+  reason?: string | null;
+  prob?: number | null;
+  graduatedAt?: string | null;
+  cached?: boolean;
   nowMs?: number;
-}): CrowdOdds {
-  const { isPumpfun, graduatedAt, mcapUsd, rows, nowMs = Date.now() } = params;
-
-  if (!isPumpfun || !graduatedAt) {
-    return {
-      applicable: false,
-      reason: "Only applies to pump.fun graduates under 48h old",
-      graduatedAt: null,
-      ageHours: null,
-      ageBucket: null,
-      mcapBucket: null,
-      n: 0,
-      heldCount: 0,
-      heldPct: 0,
-      medRet: null,
-      p25Ret: null,
-      p75Ret: null,
-    };
-  }
-
-  const gradMs = Date.parse(graduatedAt);
-  if (!Number.isFinite(gradMs)) {
-    return {
-      applicable: false,
-      reason: "Unknown graduation timestamp",
-      graduatedAt: null,
-      ageHours: null,
-      ageBucket: null,
-      mcapBucket: null,
-      n: 0,
-      heldCount: 0,
-      heldPct: 0,
-      medRet: null,
-      p25Ret: null,
-      p75Ret: null,
-    };
-  }
-
-  const ageHours = Math.max(0, (nowMs - gradMs) / 3_600_000);
-  const ageBucket = classifyAgeBucket(ageHours);
-  if (!ageBucket) {
-    return {
-      applicable: false,
-      reason: `Graduated ${Math.round(ageHours)}h ago (>48h window)`,
-      graduatedAt,
-      ageHours: Math.round(ageHours * 10) / 10,
-      ageBucket: null,
-      mcapBucket: null,
-      n: 0,
-      heldCount: 0,
-      heldPct: 0,
-      medRet: null,
-      p25Ret: null,
-      p75Ret: null,
-    };
-  }
-
-  const mcapBucket = classifyMcapBucket(mcapUsd);
-  const exact = rows.find((r) => r.age_bucket === ageBucket && r.mcap_bucket === mcapBucket && Number(r.n) >= 20);
-  const fallback = rows.find((r) => r.age_bucket === ageBucket && r.mcap_bucket === "all");
-  const pick = exact ?? fallback;
-
-  if (!pick) {
-    return {
-      applicable: false,
-      reason: "No cohort stats available",
-      graduatedAt,
-      ageHours: Math.round(ageHours * 10) / 10,
-      ageBucket,
-      mcapBucket,
-      n: 0,
-      heldCount: 0,
-      heldPct: 0,
-      medRet: null,
-      p25Ret: null,
-      p75Ret: null,
-    };
-  }
-
+}): CrowdHold {
+  const { status, reason = null, prob = null, graduatedAt = null, cached = false, nowMs = Date.now() } = params;
+  const gradMs = graduatedAt ? Date.parse(graduatedAt) : NaN;
+  const minutes = Number.isFinite(gradMs) ? Math.max(0, Math.round((nowMs - gradMs) / 60_000)) : null;
   return {
-    applicable: true,
-    graduatedAt,
-    ageHours: Math.round(ageHours * 10) / 10,
-    ageBucket: pick.age_bucket,
-    mcapBucket: pick.mcap_bucket,
-    n: Number(pick.n),
-    heldCount: Number(pick.held_count),
-    heldPct: Number(pick.held_pct),
-    medRet: pick.med_ret != null ? Number(pick.med_ret) : null,
-    p25Ret: pick.p25_ret != null ? Number(pick.p25_ret) : null,
-    p75Ret: pick.p75_ret != null ? Number(pick.p75_ret) : null,
+    status,
+    reason,
+    bucket: status === "ok" && prob != null && Number.isFinite(prob) ? holdBucket(prob) : null,
+    graduatedAt: Number.isFinite(gradMs) ? graduatedAt : null,
+    minutesSinceGraduation: minutes,
+    outcomeWindowPassed: minutes != null && minutes > 60,
+    modelVersion: status === "ok" ? CROWD_MODEL_VERSION : null,
+    cached,
   };
 }

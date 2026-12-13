@@ -2,6 +2,7 @@
 // Captures real desktop + mobile screenshots via Playwright Chromium against a running local server
 // and asserts: 0 console errors, 0 page errors, 100% /api/img 200 image/*, 0 mobile horizontal overflow,
 // and visible "Data by Coingecko API" attribution.
+// Usage: node scripts/screenshots.mjs <kolMint> <gradMint>
 
 import fs from "node:fs";
 import path from "node:path";
@@ -11,7 +12,8 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("/workspace/node_modules/playwright");
 
 const BASE = process.env.WUMP_TEST_URL || "http://127.0.0.1:3099";
-const MINT = process.argv[2] || "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump";
+const MINT_1 = process.argv[2] || "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump";
+const MINT_2 = process.argv[3] || "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN";
 const OUT_DIR = path.resolve(process.cwd(), "docs/screenshots");
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
@@ -68,17 +70,25 @@ async function main() {
 
     await checkPage(desktop, "/", "home-desktop.png", { waitMs: 800 });
     await checkPage(mobile, "/", "home-mobile.png", { waitMs: 800 });
-    await checkPage(desktop, `/t/${MINT}`, "token-desktop.png", { waitMs: 1800 });
-    await checkPage(mobile, `/t/${MINT}`, "token-mobile.png", { waitMs: 1800 });
+
+    await checkPage(desktop, `/t/${MINT_1}`, "token-desktop.png", { waitMs: 1800 });
+    await checkPage(mobile, `/t/${MINT_1}`, "token-mobile.png", { waitMs: 1800 });
+
+    await checkPage(desktop, `/t/${MINT_2}`, "token-grad-desktop.png", { waitMs: 1800 });
+    await checkPage(mobile, `/t/${MINT_2}`, "token-grad-mobile.png", { waitMs: 1800 });
+
     await checkPage(desktop, "/accuracy", "accuracy-desktop.png", { waitMs: 800 });
+    await checkPage(mobile, "/accuracy", "accuracy-mobile.png", { waitMs: 800 });
+
     await checkPage(desktop, "/docs", "docs-desktop.png", { waitMs: 600 });
+    await checkPage(mobile, "/docs", "docs-mobile.png", { waitMs: 600 });
 
     // Save real OG share card PNG
-    const ogRes = await fetch(`${BASE}/t/${MINT}/opengraph-image`);
+    const ogRes = await fetch(`${BASE}/t/${MINT_1}/opengraph-image`);
     if (!ogRes.ok) throw new Error(`OG image returned ${ogRes.status}`);
     const ogBuf = Buffer.from(await ogRes.arrayBuffer());
     fs.writeFileSync(path.join(OUT_DIR, "share-card.png"), ogBuf);
-    console.log(`[SHOT] share-card.png (/t/${MINT}/opengraph-image) | ${ogBuf.length} bytes, ${ogRes.headers.get("content-type")}`);
+    console.log(`[SHOT] share-card.png (/t/${MINT_1}/opengraph-image) | ${ogBuf.length} bytes, ${ogRes.headers.get("content-type")}`);
 
     await desktop.close();
     await mobile.close();
