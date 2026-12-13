@@ -39,6 +39,18 @@ function windowStatusText(k: KolCallSignal, nowSec: number): string {
   return `window closed ${ago(k.windowEndSec * 1000)}`;
 }
 
+function HcBadge({ text, href }: { text: string; href: string }) {
+  return (
+    <Link
+      href={href}
+      title="Pre-registered high-confidence rule, passed held-out TEST + CONFIRM. Live results on /track."
+      className="inline-flex items-center gap-1 rounded-full border border-gold/50 bg-gold/15 px-2 py-0.5 text-[11px] font-bold text-gold hover:border-gold"
+    >
+      <span aria-hidden="true">★</span> {text}
+    </Link>
+  );
+}
+
 function HoldCard({ crowd }: { crowd: CrowdHold }) {
   const style = crowd.bucket ? HOLD_STYLE[crowd.bucket] : null;
   return (
@@ -52,6 +64,14 @@ function HoldCard({ crowd }: { crowd: CrowdHold }) {
               odds it held its graduation price 1 h later
             </span>
           </div>
+          {crowd.highConfidence ? (
+            <div className="mt-3">
+              <HcBadge
+                text={crowd.outcomeWindowPassed ? "High-confidence: at graduation the model was confident it would hold" : "High-confidence: likely to hold"}
+                href="/track"
+              />
+            </div>
+          ) : null}
           <p className="mt-3 text-xs text-mute">
             {crowd.outcomeWindowPassed
               ? `Judged at graduation (${ago(crowd.graduatedAt)}); the 1 h outcome has already happened.`
@@ -337,6 +357,7 @@ export default function TokenReportView({
                   >
                     {windowStatusText(h, nowSec)}
                   </span>
+                  {h.highConfidence ? <HcBadge text="High-confidence window" href="/track" /> : null}
                   <span className="text-mute">
                     {h.source === "kol" ? `from ${h.nHistory} past calls` : `only ${h.nHistory} past calls from this caller, so all-caller window`}
                   </span>
@@ -397,7 +418,10 @@ export default function TokenReportView({
                       <span className="num shrink-0 text-sm font-bold text-cyan">{fmtWindow(k.windowStartMin, k.windowEndMin)}</span>
                     </div>
                     <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-mute">
-                      <span className="truncate">called {ago(k.shillTs)}</span>
+                      <span className="truncate">
+                        called {ago(k.shillTs)}
+                        {k.highConfidence ? <span className="ml-1 font-bold text-gold" title="High-confidence window">★ HC</span> : null}
+                      </span>
                       <span className="shrink-0">{k.source === "kol" ? `${k.nHistory} past calls` : "all-caller window"}</span>
                     </div>
                   </div>

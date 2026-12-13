@@ -31,6 +31,8 @@ export interface KolCallSignal {
   /** "kol" = shrunk per-KOL window (n >= 10); "pooled" = all-KOL window (too few calls). */
   source: "kol" | "pooled";
   lambda: number;
+  /** Pre-registered high-confidence rule K3-HC (selective.ts): K3 objective >= 0.62 with >= 10 resolved calls. */
+  highConfidence?: boolean;
   windowStartMin: number;
   windowEndMin: number;
   windowMidMin: number; // log-time midpoint, marker only
@@ -66,6 +68,8 @@ export interface CrowdHold {
   minutesSinceGraduation: number | null;
   /** true once more than 1 h has passed since graduation: show as "at graduation the model said…". */
   outcomeWindowPassed: boolean;
+  /** Pre-registered high-confidence rule C2-HC (selective.ts): hold probability >= 0.50 (not the HIGH bucket). */
+  highConfidence?: boolean;
   modelVersion: string | null;
   cached: boolean;
 }

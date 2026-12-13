@@ -2,6 +2,7 @@
 // Timing only: per-KOL peak *size* was worse than the pooled median on CONFIRM, so no "+X% peak" here.
 import type { Candle, KolCallSignal, KolSummary } from "./types.ts";
 import { KOL_MAX_MIN, kolPeakWindow, pooledHdrWidth, pooledHistogram } from "./kol-window.ts";
+import { k3Confidence } from "./selective.ts";
 
 export const SEVEN_DAYS_SEC = 7 * 24 * 3600;
 export const MAX_KOL_SIGNALS = 12;
@@ -136,6 +137,7 @@ export function buildKolSummary(params: {
         nHistory: win.nHistory,
         source: win.source,
         lambda: Math.round(win.lambda * 1000) / 1000,
+        highConfidence: k3Confidence(hist, pooled)?.highConfidence ?? false,
         windowStartMin: Math.round(win.startMin * 10) / 10,
         windowEndMin: Math.round(Math.min(KOL_MAX_MIN, win.endMin) * 10) / 10,
         windowMidMin: Math.round(mid * 10) / 10,

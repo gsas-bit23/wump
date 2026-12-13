@@ -1,5 +1,6 @@
 // Live forward test (paper trading) — read side for /track. Scoring helpers are pure; loaders use anon SELECT only.
 import { supaSelect } from "./db.ts";
+import { c2HighConfidence, k3HighConfidenceFromScore } from "./selective.ts";
 
 export interface PaperSummaryRow {
   kind: "k3" | "c2";
@@ -59,6 +60,55 @@ export function c2Score(r: PaperSummaryRow | null | undefined): C2Score {
   };
 }
 
+/** Minimal resolved row for the high-confidence (pre-registered selective rule) scores. */
+export interface HcRow {
+  correct: boolean | null;
+  baseline_correct: boolean | null;
+  label: boolean | null;
+  p: { kind: "k3" | "c2"; k3_source: string | null; n_history: number | null; prob: number | null; k3_score: number | null };
+}
+
+export const HC_MIN_N = 30;
+
+export interface HcScore {
+  k3: { n: number; hit: number | null; baseHit: number | null; lift: number | null };
+  c2: { n: number; precision: number | null; heldAll: number | null; nAll: number };
+}
+
+/** Applies the frozen selective rules (src/lib/selective.ts) to stored prediction features. */
+export function hcScore(rows: HcRow[]): HcScore {
+  let kn = 0, kh = 0, kb = 0, cn = 0, ch = 0, an = 0, ah = 0;
+  for (const r of rows) {
+    if (r.p.kind === "k3") {
+      if (r.p.k3_source !== "kol" || !k3HighConfidenceFromScore(r.p.k3_score, r.p.n_history ?? 0)) continue;
+      kn++;
+      if (r.correct) kh++;
+      if (r.baseline_correct) kb++;
+    } else {
+      an++;
+      if (r.label) ah++;
+      if (!c2HighConfidence(r.p.prob)) continue;
+      cn++;
+      if (r.label) ch++;
+    }
+  }
+  return {
+    k3: { n: kn, hit: kn ? kh / kn : null, baseHit: kn ? kb / kn : null, lift: kn && kb ? kh / kb : null },
+    c2: { n: cn, precision: cn ? ch / cn : null, heldAll: an ? ah / an : null, nAll: an },
+  };
+}
+
+export async function getHcRows(): Promise<HcRow[]> {
+  const out: HcRow[] = [];
+  const cols = "correct,baseline_correct,label,p:wump_paper_predictions!inner(kind,k3_source,n_history,prob,k3_score:features->k3_score)";
+  for (let off = 0; off < 20000; off += 1000) {
+    const rows = await supaSelect<HcRow>(`wump_paper_resolutions?select=${cols}&status=eq.ok&order=prediction_id.asc&offset=${off}&limit=1000`);
+    out.push(...rows);
+    if (rows.length < 1000) break;
+  }
+  return out;
+}
+
 export interface PaperResolvedItem {
   resolved_at: string;
   status: string;
@@ -82,6 +132,9 @@ export interface PaperResolvedItem {
     prob: number | null;
     bucket: "low" | "medium" | "high" | null;
     base_rate: number | null;
+    k3_source?: string | null;
+    n_history?: number | null;
+    k3_score?: number | null;
   };
 }
 
@@ -93,15 +146,16 @@ export interface PaperData {
   recentK3: PaperResolvedItem[];
   recentC2: PaperResolvedItem[];
   kolNames: Record<string, string>;
+  hc: HcScore | null;
 }
 
 const RES_COLS =
   "resolved_at,status,correct,baseline_correct,label,ttp_min,ret_1h," +
-  "p:wump_paper_predictions!inner(id,kind,mint,symbol,channel,event_ts,predicted_at,win_start_min,win_end_min,base_start_min,base_end_min,prob,bucket,base_rate,k3_source)";
+  "p:wump_paper_predictions!inner(id,kind,mint,symbol,channel,event_ts,predicted_at,win_start_min,win_end_min,base_start_min,base_end_min,prob,bucket,base_rate,k3_source,n_history,k3_score:features->k3_score)";
 
 export async function getPaperData(limit = 12): Promise<PaperData> {
   try {
-    const [summary, state, recentK3, recentC2] = await Promise.all([
+    const [summary, state, recentK3, recentC2, hcRows] = await Promise.all([
       supaSelect<PaperSummaryRow>("wump_paper_summary?select=*"),
       supaSelect<{ v: { started_at?: string } }>("wump_kv?k=eq.paper_state&select=v"),
       supaSelect<PaperResolvedItem>(
@@ -110,6 +164,7 @@ export async function getPaperData(limit = 12): Promise<PaperData> {
       supaSelect<PaperResolvedItem>(
         `wump_paper_resolutions?select=${RES_COLS}&status=eq.ok&p.kind=eq.c2&order=resolved_at.desc,prediction_id.desc&limit=${limit}`,
       ),
+      getHcRows().catch(() => null),
     ]);
     const channels = [...new Set(recentK3.map((r) => r.p.channel).filter(Boolean))] as string[];
     const kolNames: Record<string, string> = {};
@@ -127,9 +182,10 @@ export async function getPaperData(limit = 12): Promise<PaperData> {
       recentK3,
       recentC2,
       kolNames,
+      hc: hcRows ? hcScore(hcRows) : null,
     };
   } catch {
-    return { ok: false, startedAt: null, k3: null, c2: null, recentK3: [], recentC2: [], kolNames: {} };
+    return { ok: false, startedAt: null, k3: null, c2: null, recentK3: [], recentC2: [], kolNames: {}, hc: null };
   }
 }
 

@@ -85,6 +85,10 @@ Each uncached token report uses just **2 CoinGecko credits** (0 when cached for 
 - **K3**: share of calls whose 24 h peak landed inside the caller's window, next to the **same-width all-KOL window** (the pre-registered baseline), plus the lift. Only calls by KOLs with ≥ 10 resolved calls are scored. For other KOLs the window equals the baseline.
 - **C2**: **Brier skill score** vs always predicting the training base rate (27.2%), plus accuracy at p ≥ 50% next to the baseline's accuracy.
 - Before results exist, the page shows "Collecting — N pending, first results at …". It shows no numbers until outcomes are in.
+- **★ High-confidence only** (pre-registered selective rules, research `SELECTIVE-PREREG` 8773446 / freeze 899bd74, passed TEST + CONFIRM): K3 calls where the model's own window score is ≥ 0.62 (≥ 10 resolved calls), and C2 graduates with hold odds ≥ 0.50 (not the HIGH bucket). The live HC score is computed with the frozen functions (`src/lib/selective.ts`) from features stored at prediction time. It shows "collecting (n = …)" until 30 HC rows have resolved. The same rules drive the ★ badges on token pages.
+  - Backtest claim, K3-HC: high-confidence calls (23% of calls) caught the peak 64% vs 52% for a same-width baseline on 1,057 held-out calls (1.24×, 95% CI 1.11–1.43); confirmed 60% vs 46% on 409 later calls.
+  - Backtest claim, C2-HC: when the hold odds were ≥ 50% (15% of graduates), 72% held vs 30% of all graduates (105 held-out); confirmed 62% vs 23% (74 later).
+  - Caveats: windows stay wide (timing placement, not precision); C2-HC rests on small n (confirm precision 95% CI 51–73%); TEST/CONFIRM all-call metrics had been seen before (honesty note in `/docs#hc`). The live test is the clean check.
 
 ---
 

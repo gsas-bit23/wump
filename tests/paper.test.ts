@@ -185,3 +185,23 @@ test("K3 prediction stores exact selective-rule inputs; score = lambda*kolShare 
     assert.equal(f.k3_high_conf, k3HighConfidenceFromFeatures({ nHistory: p.n_history as number, kolShare: f.k3_kol_share as number, pooledShare: f.k3_pooled_share as number }));
   }
 });
+
+test("high-confidence live score applies the frozen rules to stored features (K3 score >= 0.62 & n >= 10; C2 p >= 0.50, not the HIGH bucket)", async () => {
+  const { hcScore } = await import("../src/lib/paper.ts");
+  const k = (score: number | null, n: number, correct: boolean, base: boolean, src = "kol") =>
+    ({ correct, baseline_correct: base, label: correct, p: { kind: "k3" as const, k3_source: src, n_history: n, prob: null, k3_score: score } });
+  const c = (prob: number, held: boolean) =>
+    ({ correct: null, baseline_correct: null, label: held, p: { kind: "c2" as const, k3_source: null, n_history: null, prob, k3_score: null } });
+  const s = hcScore([
+    k(0.7, 30, true, false), k(0.62, 30, true, true), k(0.61, 30, true, false), k(0.9, 9, true, false), k(0.9, 30, false, false, "pooled"),
+    c(0.55, true), c(0.5, false), c(0.45, true), c(0.1, false),
+  ]);
+  assert.equal(s.k3.n, 2);
+  assert.equal(s.k3.hit, 1);
+  assert.equal(s.k3.baseHit, 0.5);
+  assert.equal(s.k3.lift, 2);
+  assert.equal(s.c2.n, 2);
+  assert.equal(s.c2.precision, 0.5);
+  assert.equal(s.c2.nAll, 4);
+  assert.equal(s.c2.heldAll, 0.5);
+});

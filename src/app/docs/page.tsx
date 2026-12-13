@@ -53,6 +53,7 @@ export default function DocsPage() {
             ["#k3", "Caller windows (K3)"],
             ["#c2", "Hold odds (C2)"],
             ["#forward", "Live forward test"],
+            ["#hc", "High-confidence ★"],
             ["#data", "CoinGecko & data"],
             ["#credits", "Credits"],
             ["#mcp", "Free MCP"],
@@ -147,6 +148,38 @@ export default function DocsPage() {
             <strong className="text-fg">No sampling</strong>: every event is logged. The CoinGecko cost was estimated at ~10k credits for the test,
             under the 25k budget. If a cap is ever hit, unresolved rows stay pending. They are never guessed. Missing candles or pools count as
             &ldquo;no data&rdquo;, shown separately.
+          </li>
+        </ul>
+      </Section>
+
+      <Section id="hc" title="High-confidence calls (★)">
+        <p>
+          A separate, pre-registered test asked whether Wump can flag a subset of calls that is right more often. Rules were frozen on DEV data only,
+          then scored once on TEST and once on CONFIRM. Both passed.
+        </p>
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li>
+            <strong className="text-fg">K3 ★ window</strong>: the caller has ≥ 10 resolved calls and the model&apos;s own window score{" "}
+            <C>λ·(share of the caller&apos;s past peaks in the window) + (1 − λ)·(share of all callers&apos; peaks in it) ≥ 0.62</C>, with{" "}
+            <C>λ = n/(n + 20)</C>. High-confidence calls (23% of calls): the KOL window caught the actual 24 h peak 64% of the time, vs 52% for a
+            same-width generic window on the same 1,057 held-out calls (1.24×, 95% CI 1.11–1.43), and vs 57% for all calls. Confirmed on 409 later
+            calls: 60% vs 46% (1.30×). Windows are still wide (median ≈ 1 h → 24 h on TEST), so this is timing placement, not precision. The gain over
+            all calls was clear on TEST (+7 pp) but weak on CONFIRM (+5 pp, not significant two-sided).
+          </li>
+          <li>
+            <strong className="text-fg">C2 ★ likely to hold</strong>: hold odds <C>p ≥ 0.50</C>. This is not the same as the HIGH bucket (≥ 0.40).
+            When the hold odds were 50% or higher (15% of graduates), 72% held their graduation price 1 h later, vs 30% of all graduates (105
+            held-out graduations). Confirmed on 74 later graduations: 62% vs 23%. Small n: the confirmation precision is only modestly above 50% (95% CI
+            51–73%). The model was trained on ~8 days of pump.fun graduations.
+          </li>
+          <li>
+            Honesty note: TEST and CONFIRM had already been used for the main K3/C2 tests, so their all-call metrics (and the C2 calibration deciles) had
+            been seen. The selective metrics were computed once, after the rules were frozen on DEV. The live forward test on{" "}
+            <Link href="/track" className="underline decoration-line underline-offset-2 hover:text-lime">
+              /track
+            </Link>{" "}
+            is the truly fresh check. It applies the same frozen functions to the features stored with each prediction, and shows a live
+            high-confidence score once ≥ 30 such rows have resolved.
           </li>
         </ul>
       </Section>

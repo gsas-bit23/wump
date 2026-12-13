@@ -1,5 +1,6 @@
 // Crowd C2 display logic (pure). The model lives in crowd-model.ts (research port, passed TEST + CONFIRM).
 import type { CrowdHold, HoldBucket } from "./types.ts";
+import { c2HighConfidence } from "./selective.ts";
 
 export const CROWD_MODEL_VERSION = "c2-v1 (L2 logit, lambda=10, n=2308)";
 
@@ -57,6 +58,7 @@ export function crowdHold(params: {
     graduatedAt: Number.isFinite(gradMs) ? graduatedAt : null,
     minutesSinceGraduation: minutes,
     outcomeWindowPassed: minutes != null && minutes > 60,
+    highConfidence: status === "ok" && c2HighConfidence(prob),
     modelVersion: status === "ok" ? CROWD_MODEL_VERSION : null,
     cached,
   };

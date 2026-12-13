@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import CgBadge from "@/components/CgBadge";
 import { HOLD_LABEL } from "@/lib/crowd";
+import { c2HighConfidence, k3HighConfidenceFromScore } from "@/lib/selective";
 import {
   c2Score,
+  HC_MIN_N,
   fmtAgo,
   fmtOffset,
   fmtPkt,
@@ -67,6 +69,24 @@ function Footnote({ row }: { row: PaperSummaryRow | null }) {
   );
 }
 
+function HcPanel({ title, n, main, sub }: { title: string; n: number; main: string | null; sub: string | null }) {
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-gold/40 bg-gold/10 px-3 py-2 text-sm">
+      <span className="text-[10px] font-bold uppercase tracking-wider text-gold">★ High-confidence only</span>
+      <span className="text-[11px] text-mute">{title}</span>
+      {n >= HC_MIN_N && main ? (
+        <>
+          <span className="num font-bold text-fg">{main}</span>
+          {sub ? <span className="num text-xs text-mute">{sub}</span> : null}
+          <span className="num text-xs text-mute">n = {n}</span>
+        </>
+      ) : (
+        <span className="num text-xs text-mute">collecting (n = {n})</span>
+      )}
+    </div>
+  );
+}
+
 function K3Row({ r, names }: { r: PaperResolvedItem; names: Record<string, string> }) {
   const p = r.p;
   return (
@@ -75,6 +95,7 @@ function K3Row({ r, names }: { r: PaperResolvedItem; names: Record<string, strin
         <Link href={`/t/${p.mint}`} className="font-semibold text-fg hover:text-lime">
           {p.symbol ? `$${p.symbol}` : short(p.mint)}
         </Link>
+        {k3HighConfidenceFromScore(p.k3_score, p.n_history ?? 0) ? <span className="ml-1 text-[10px] font-bold text-gold" title="High-confidence window">★</span> : null}
         <div className="text-[11px] text-mute">{p.channel ? names[p.channel] ?? `@${p.channel}` : "–"}</div>
       </td>
       <td className="num py-2 pr-3 text-xs text-fg/90">
@@ -102,6 +123,7 @@ function C2Row({ r }: { r: PaperResolvedItem }) {
         <Link href={`/t/${p.mint}`} className="font-semibold text-fg hover:text-lime">
           {p.symbol ? `$${p.symbol}` : short(p.mint)}
         </Link>
+        {c2HighConfidence(p.prob) ? <span className="ml-1 text-[10px] font-bold text-gold" title="High-confidence: likely to hold">★</span> : null}
         <div className="text-[11px] text-mute">graduation</div>
       </td>
       <td className="num py-2 pr-3 text-xs text-fg/90">
@@ -186,6 +208,12 @@ export default async function TrackPage() {
         ) : (
           <Pending row={d.k3} horizon="24 h" />
         )}
+        <HcPanel
+          title="calls where the model's own window score is ≥ 62%"
+          n={d.hc?.k3.n ?? 0}
+          main={d.hc?.k3.hit != null ? `${pct(d.hc.k3.hit)} peak inside` : null}
+          sub={d.hc?.k3.baseHit != null ? `vs ${pct(d.hc.k3.baseHit)} baseline${d.hc.k3.lift != null ? ` · ${d.hc.k3.lift.toFixed(2)}×` : ""}` : null}
+        />
         <Footnote row={d.k3} />
         {d.recentK3.length ? (
           <Table head={["Token / caller", "Window", "Actual", "Wump", "Base", "Called"]}>
@@ -216,6 +244,12 @@ export default async function TrackPage() {
         ) : (
           <Pending row={d.c2} horizon="1 h" />
         )}
+        <HcPanel
+          title="graduates with hold odds ≥ 50%"
+          n={d.hc?.c2.n ?? 0}
+          main={d.hc?.c2.precision != null ? `${pct(d.hc.c2.precision)} held` : null}
+          sub={d.hc?.c2.heldAll != null ? `vs ${pct(d.hc.c2.heldAll)} of all graduates` : null}
+        />
         <Footnote row={d.c2} />
         {d.recentC2.length ? (
           <Table head={["Token", "Odds", "Actual", "Wump", "Base", "Graduated"]}>
@@ -227,7 +261,7 @@ export default async function TrackPage() {
       </section>
 
       <p className="text-center text-[11px] text-mute">
-        Wump = the model&apos;s call · Base = naive baseline (K3: all-KOL window of the same width · C2: always the base rate,{" "}
+        ★ = high-confidence (pre-registered rule; live score shown once n ≥ {HC_MIN_N}) · Wump = the model&apos;s call · Base = naive baseline (K3: all-KOL window of the same width · C2: always the base rate,{" "}
         {d.recentC2[0]?.p.base_rate != null ? pct(d.recentC2[0].p.base_rate) : "27%"}). Not financial advice.
       </p>
     </div>
