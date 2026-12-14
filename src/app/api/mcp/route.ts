@@ -1,5 +1,5 @@
-import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { clientIpHash } from "@/lib/client-ip";
 import { checkRateLimit } from "@/lib/db";
 import { parseMintInput } from "@/lib/parse-mint";
 import { computeTokenReport, getCachedTokenReport, resolveToMint } from "@/lib/token-report";
@@ -33,11 +33,6 @@ const TOOLS = [
   },
 ];
 
-function ipHash(req: NextRequest): string {
-  const fwd = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  const ip = fwd || req.headers.get("x-real-ip") || "unknown";
-  return crypto.createHash("sha256").update(`wump-mcp:${ip}`).digest("hex").slice(0, 16);
-}
 
 export async function GET() {
   return NextResponse.json({
@@ -112,7 +107,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const hash = ipHash(req);
+    const hash = clientIpHash(req.headers, "wump-mcp");
     const totalRl = await checkRateLimit(`mcp-all:${hash}`, 60, 3600);
     if (!totalRl.allowed) {
       return NextResponse.json({

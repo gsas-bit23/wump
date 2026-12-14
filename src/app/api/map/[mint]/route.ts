@@ -1,5 +1,5 @@
-import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { clientIpHash } from "@/lib/client-ip";
 import { checkRateLimit } from "@/lib/db";
 import { isValidMint } from "@/lib/parse-mint";
 import { computeTokenReport, getCachedTokenReport } from "@/lib/token-report";
@@ -8,11 +8,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-function clientIpHash(req: NextRequest): string {
-  const fwd = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  const ip = fwd || req.headers.get("x-real-ip") || "unknown";
-  return crypto.createHash("sha256").update(`wump:${ip}`).digest("hex").slice(0, 16);
-}
 
 export async function GET(
   req: NextRequest,
@@ -39,7 +34,7 @@ export async function GET(
   }
 
   // Per-IP rate limit on fresh computes (protects CoinGecko credits)
-  const ipHash = clientIpHash(req);
+  const ipHash = clientIpHash(req.headers, "wump");
   const rl = await checkRateLimit(`map:${ipHash}`, 20, 3600);
   if (!rl.allowed) {
     return NextResponse.json(
