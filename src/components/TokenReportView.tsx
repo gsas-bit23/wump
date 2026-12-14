@@ -98,7 +98,7 @@ function HoldCard({ crowd, nowMs }: { crowd: CrowdHold; nowMs: number }) {
 
 function Loading({ mint, step }: { mint: string; step: number }) {
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
+    <div className="mx-auto min-h-[100svh] max-w-7xl space-y-6 px-4 py-8 sm:px-6">
       <SearchBar initialValue={mint} compact />
       <div className="panel flex flex-col items-center justify-center px-6 py-16 text-center" role="status" aria-live="polite">
         <div className="scale-[2.4] py-6">
