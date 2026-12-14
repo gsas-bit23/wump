@@ -1,6 +1,6 @@
 import Link from "next/link";
 import SearchBar from "@/components/SearchBar";
-import { TokenLogo } from "@/components/WumpMascot";
+import { TokenLogo } from "@/components/TokenLogo";
 import CgBadge from "@/components/CgBadge";
 import KineticTitle from "@/components/motion/KineticTitle";
 import CountUp from "@/components/motion/CountUp";

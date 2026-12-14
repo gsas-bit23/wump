@@ -4,7 +4,7 @@ import Link from "next/link";
 import { m } from "motion/react";
 import SearchBar from "./SearchBar";
 import TokenChart from "./TokenChart";
-import { TokenLogo } from "./WumpMascot";
+import { TokenLogo } from "./TokenLogo";
 import CgBadge from "./CgBadge";
 import DialMark from "./DialMark";
 import DumpDial from "./dial/DumpDial";
