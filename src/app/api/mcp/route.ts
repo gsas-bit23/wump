@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { clientIpHash } from "@/lib/client-ip";
 import { checkRateLimit } from "@/lib/db";
+import { SITE_URL } from "@/lib/site";
 import { parseMintInput } from "@/lib/parse-mint";
 import { computeTokenReport, getCachedTokenReport, resolveToMint } from "@/lib/token-report";
 
@@ -201,7 +202,7 @@ export async function POST(req: NextRequest) {
           : { bucket: null, reason: report.crowd.reason ?? "no data" },
       computedAt: report.computedAt,
       cached: report.cached,
-      method: "https://wump.vercel.app/docs (pre-registered results at /accuracy)",
+      method: `${SITE_URL}/docs (pre-registered results at ${SITE_URL}/accuracy)`,
       disclaimer: "Past patterns, not financial advice.",
       attribution: "Data by Coingecko API (https://www.coingecko.com/en/api)",
     };
