@@ -75,12 +75,13 @@ body {
   background: var(--ink);
   min-height: 100vh;
   overflow-x: clip;
+  position: relative;
 }
 
 /* static print grain (no animation, one fixed layer) */
 body::after {
   content: "";
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 60;
   pointer-events: none;

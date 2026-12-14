@@ -17,8 +17,33 @@ Paste any Solana token mint — or a pump.fun, DexScreener, GMGN, or GeckoTermin
 
 ## Screenshots (Real Solana Tokens)
 
-| KOL-Called Token (K3 Caller Window Band) | Fresh Pump.fun Graduate (C2 Hold Odds) |
+Motion redesign, "Dump Dial": a 270° log-time dial runs from the call (0) to 24 h after it. The landing story plays it on scroll using the real pooled peak times of 19,371 resolved KOL calls. Token pages reuse it with each caller's real window and the real time since their call.
+
+| Landing (`1440px`) | Landing, mobile (`390px`) |
 |---|---|
+| ![Wump Landing](docs/screenshots/landing-desktop.png) | ![Wump Landing Mobile](docs/screenshots/landing-mobile.png) |
+
+| Scroll story: real peak times + 50% window | KOL-Called Token (K3 Caller Dial + Window Band) |
+|---|---|
+| ![Wump Story](docs/screenshots/landing-story-desktop.png) | ![Wump KOL Token](docs/screenshots/token-desktop.png) |
+
+| Fresh Pump.fun Graduate (C2 Hold Gauge) | Pre-Registered Accuracy (`/accuracy`) |
+|---|---|
+| ![Wump Grad Token](docs/screenshots/token-grad-desktop.png) | ![Wump Accuracy](docs/screenshots/accuracy-desktop.png) |
+
+| Live Forward Test (`/track`) | Live Forward Test, mobile |
+|---|---|
+| ![Wump Track Record](docs/screenshots/track-desktop.png) | ![Wump Track Record Mobile](docs/screenshots/track-mobile.png) |
+
+| Mobile Token View (`390px`) | Docs & MCP (`/docs`) |
+|---|---|
+| ![Wump Mobile](docs/screenshots/token-mobile.png) | ![Wump Docs](docs/screenshots/docs-desktop.png) |
+
+| Dynamic Share Card (`/t/[mint]/opengraph-image`) |
+|---|
+| ![Wump Share Card](docs/screenshots/share-card.png) |
+
+---|---|
 | ![Wump KOL Token](docs/screenshots/token-desktop.png) | ![Wump Grad Token](docs/screenshots/token-grad-desktop.png) |
 
 | Pre-Registered Accuracy (`/accuracy`) | Dynamic Share Card (`/t/[mint]/opengraph-image`) |

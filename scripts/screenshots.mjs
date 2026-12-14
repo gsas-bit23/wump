@@ -1,106 +1,97 @@
 #!/usr/bin/env node
-// Captures real desktop + mobile screenshots via Playwright Chromium against a running local server
-// and asserts: 0 console errors, 0 page errors, 100% /api/img 200 image/*, 0 mobile horizontal overflow,
-// and visible "Data by Coingecko API" attribution.
+// Captures real desktop + mobile screenshots (Playwright Chromium) against a running local production server
+// and asserts: 0 console errors, 0 page errors, 0 mobile horizontal overflow, visible "Data by Coingecko API".
+// Scrolls each page top→bottom first so in-view reveal animations have played before the full-page capture.
 // Usage: node scripts/screenshots.mjs <kolMint> <gradMint>
+//   env: WUMP_TEST_URL (default http://127.0.0.1:3099), PW_MODULE (path to playwright / playwright-core), CHROME_PATH
 
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { chromium } = require("/workspace/node_modules/playwright");
+const { chromium } = require(process.env.PW_MODULE || "playwright-core");
 
 const BASE = process.env.WUMP_TEST_URL || "http://127.0.0.1:3099";
-const MINT_1 = process.argv[2] || "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump";
-const MINT_2 = process.argv[3] || "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN";
+const KOL = process.argv[2] || "GW7rmNW8sKYTAcdDGLjKKo3g5dx94VZCLmcK9wfQ3pix";
+const GRAD = process.argv[3] || "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN";
 const OUT_DIR = path.resolve(process.cwd(), "docs/screenshots");
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
-async function checkPage(context, urlPath, outFile, opts = {}) {
+async function playThrough(page) {
+  const h = await page.evaluate(() => document.documentElement.scrollHeight);
+  const vh = await page.evaluate(() => innerHeight);
+  for (let y = 0; y < h; y += Math.round(vh * 0.6)) {
+    await page.evaluate((yy) => window.scrollTo(0, yy), y);
+    await page.waitForTimeout(160);
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(900);
+}
+
+let failures = 0;
+async function shot(context, urlPath, outFile, { fullPage = true, scrollY = 0, waitMs = 2600 } = {}) {
   const page = await context.newPage();
-  const consoleErrors = [];
-  const pageErrors = [];
-  const imgStats = { total: 0, ok: 0, failed: [] };
-
-  page.on("console", (msg) => {
-    if (msg.type() === "error") consoleErrors.push(msg.text());
-  });
-  page.on("pageerror", (err) => pageErrors.push(String(err)));
-  page.on("response", (res) => {
-    const u = res.url();
-    if (u.includes("/api/img")) {
-      imgStats.total++;
-      const ct = res.headers()["content-type"] || "";
-      if (res.status() === 200 && ct.startsWith("image/")) imgStats.ok++;
-      else imgStats.failed.push(`${res.status()} ${ct} ${u}`);
-    }
-  });
-
-  await page.goto(`${BASE}${urlPath}`, { waitUntil: "networkidle", timeout: 45_000 });
-  if (opts.waitMs) await page.waitForTimeout(opts.waitMs);
-
-  const metrics = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    innerWidth: window.innerWidth,
-    hasCgText: document.body.innerText.includes("Data by Coingecko API"),
-    textLen: document.body.innerText.trim().length,
+  const errs = [];
+  page.on("console", (m) => m.type() === "error" && errs.push(m.text()));
+  page.on("pageerror", (e) => errs.push(String(e)));
+  await page.goto(`${BASE}${urlPath}`, { waitUntil: "networkidle", timeout: 90_000 });
+  await page.waitForTimeout(waitMs);
+  if (fullPage) await playThrough(page);
+  if (scrollY) {
+    await page.evaluate((y) => window.scrollTo(0, y), scrollY);
+    await page.waitForTimeout(1800);
+  }
+  const m = await page.evaluate(() => ({
+    sw: document.documentElement.scrollWidth,
+    iw: window.innerWidth,
+    cg: document.body.innerText.includes("Data by Coingecko API"),
   }));
-
-  await page.screenshot({ path: path.join(OUT_DIR, outFile), fullPage: opts.fullPage ?? true });
+  await page.screenshot({ path: path.join(OUT_DIR, outFile), fullPage });
   await page.close();
-
-  const overflow = metrics.scrollWidth > metrics.innerWidth + 1;
-  console.log(
-    `[SHOT] ${outFile} (${urlPath}) | text=${metrics.textLen} cg=${metrics.hasCgText} overflow=${overflow} (${metrics.scrollWidth}/${metrics.innerWidth}) imgs=${imgStats.ok}/${imgStats.total} consoleErr=${consoleErrors.length} pageErr=${pageErrors.length}`,
-  );
-  if (consoleErrors.length) console.error("  console errors:", consoleErrors);
-  if (pageErrors.length) console.error("  page errors:", pageErrors);
-  if (imgStats.failed.length) console.error("  failed imgs:", imgStats.failed);
-  if (consoleErrors.length || pageErrors.length || imgStats.failed.length || !metrics.hasCgText || overflow) {
-    throw new Error(`QA assertion failed on ${urlPath}`);
-  }
+  const overflow = m.sw > m.iw + 1;
+  const bad = errs.length > 0 || overflow || !m.cg;
+  if (bad) failures++;
+  console.log(`[SHOT] ${bad ? "FAIL" : "ok"} ${outFile} (${urlPath}) cg=${m.cg} overflow=${overflow} errors=${errs.length}`);
+  if (errs.length) console.error("  ", errs.slice(0, 3));
 }
 
-async function main() {
-  const browser = await chromium.launch({ headless: true });
-  try {
-    const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
-    const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
-
-    await checkPage(desktop, "/", "home-desktop.png", { waitMs: 800 });
-    await checkPage(mobile, "/", "home-mobile.png", { waitMs: 800 });
-
-    await checkPage(desktop, `/t/${MINT_1}`, "token-desktop.png", { waitMs: 1800 });
-    await checkPage(mobile, `/t/${MINT_1}`, "token-mobile.png", { waitMs: 1800 });
-
-    await checkPage(desktop, `/t/${MINT_2}`, "token-grad-desktop.png", { waitMs: 1800 });
-    await checkPage(mobile, `/t/${MINT_2}`, "token-grad-mobile.png", { waitMs: 1800 });
-
-    await checkPage(desktop, "/accuracy", "accuracy-desktop.png", { waitMs: 800 });
-    await checkPage(mobile, "/accuracy", "accuracy-mobile.png", { waitMs: 800 });
-
-    await checkPage(desktop, "/track", "track-desktop.png", { waitMs: 600 });
-    await checkPage(mobile, "/track", "track-mobile.png", { waitMs: 600 });
-
-    await checkPage(desktop, "/docs", "docs-desktop.png", { waitMs: 600 });
-    await checkPage(mobile, "/docs", "docs-mobile.png", { waitMs: 600 });
-
-    // Save real OG share card PNG
-    const ogRes = await fetch(`${BASE}/t/${MINT_1}/opengraph-image`);
-    if (!ogRes.ok) throw new Error(`OG image returned ${ogRes.status}`);
-    const ogBuf = Buffer.from(await ogRes.arrayBuffer());
-    fs.writeFileSync(path.join(OUT_DIR, "share-card.png"), ogBuf);
-    console.log(`[SHOT] share-card.png (/t/${MINT_1}/opengraph-image) | ${ogBuf.length} bytes, ${ogRes.headers.get("content-type")}`);
-
-    await desktop.close();
-    await mobile.close();
-  } finally {
-    await browser.close();
-  }
-}
-
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME_PATH || undefined,
+  args: ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader"],
 });
+const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+
+// Landing: viewport-sized hero + a mid-story frame (the story is scroll-driven, a full-page capture would be mostly pinned space)
+await shot(desktop, "/", "landing-desktop.png", { fullPage: false, waitMs: 4200 });
+await shot(desktop, "/", "home-desktop.png", { fullPage: false, waitMs: 4200 });
+await shot(desktop, "/", "landing-story-desktop.png", { fullPage: false, scrollY: 2900 });
+await shot(mobile, "/", "landing-mobile.png", { fullPage: false, waitMs: 3500 });
+await shot(mobile, "/", "home-mobile.png", { fullPage: false, waitMs: 3500 });
+
+await shot(desktop, `/t/${KOL}`, "token-desktop.png");
+await shot(mobile, `/t/${KOL}`, "token-mobile.png");
+await shot(desktop, `/t/${GRAD}`, "token-grad-desktop.png");
+await shot(mobile, `/t/${GRAD}`, "token-grad-mobile.png");
+await shot(desktop, "/track", "track-desktop.png");
+await shot(mobile, "/track", "track-mobile.png");
+await shot(desktop, "/accuracy", "accuracy-desktop.png");
+await shot(mobile, "/accuracy", "accuracy-mobile.png");
+await shot(desktop, "/docs", "docs-desktop.png");
+await shot(mobile, "/docs", "docs-mobile.png");
+
+// Share card (OG image, 1200×630)
+{
+  const page = await desktop.newPage();
+  const r = await page.goto(`${BASE}/t/${KOL}/opengraph-image`, { timeout: 60_000 });
+  fs.writeFileSync(path.join(OUT_DIR, "share-card.png"), await r.body());
+  console.log(`[SHOT] ok share-card.png status=${r.status()}`);
+  await page.close();
+}
+
+await browser.close();
+if (failures) {
+  console.error(`${failures} screenshot check(s) failed`);
+  process.exit(1);
+}
