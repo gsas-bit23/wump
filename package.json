@@ -2,6 +2,11 @@
   "name": "wump",
   "version": "0.1.0",
   "private": true,
+  "description": "Free Solana token analytics: when the KOLs who called a token usually peaked (K3) and pump.fun graduation hold odds (C2), pre-registered and held-out tested. Data by Coingecko API.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
