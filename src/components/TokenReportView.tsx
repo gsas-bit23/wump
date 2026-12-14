@@ -54,7 +54,7 @@ function windowStatusText(k: KolCallSignal, nowSec: number): string {
 
 function HoldCard({ crowd }: { crowd: CrowdHold }) {
   return (
-    <section className="panel flex flex-col p-5 sm:p-6" aria-labelledby="hold-h">
+    <section className="panel flex w-full flex-col p-5 sm:p-6" aria-labelledby="hold-h">
       <div className="flex items-center justify-between gap-2">
         <h2 id="hold-h" className="display text-3xl">
           Will it <span className="serif text-volt">hold?</span>

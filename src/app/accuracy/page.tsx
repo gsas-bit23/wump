@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import CgBadge from "@/components/CgBadge";
+import KineticTitle from "@/components/motion/KineticTitle";
+import CountUp from "@/components/motion/CountUp";
+import { Reveal, RevealItem } from "@/components/motion/Reveal";
+import ProofBars from "@/components/landing/ProofBars";
+import CalibrationChart from "@/components/accuracy/CalibrationChart";
 import R from "@/data/method-results.json";
 
 export const metadata: Metadata = {
@@ -18,18 +23,22 @@ const mins = (m: number) => (m < 60 ? `${Math.round(m)} min` : `${(m / 60).toFix
 const sh = (c: string) => c.slice(0, 7);
 
 function Badge({ label }: { label: string }) {
+  return <span className="inline-block border border-volt px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.08em] text-volt">{label}</span>;
+}
+
+function Stamp({ label }: { label: string }) {
   return (
-    <span className="rounded-full bg-lime/20 px-2 py-0.5 text-[10px] font-bold text-lime">
+    <span className="stamp inline-block -rotate-6 border-2 border-volt px-2 py-1 font-mono text-[11px] font-extrabold tracking-[0.12em] text-volt" aria-label={label}>
       {label}
     </span>
   );
 }
 
 function Th({ children }: { children: React.ReactNode }) {
-  return <th className="whitespace-nowrap py-2 pr-3 text-left text-[11px] font-semibold uppercase tracking-wider text-mute">{children}</th>;
+  return <th className="label whitespace-nowrap py-2 pr-3 text-left text-[10px]">{children}</th>;
 }
 function Td({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <td className={`num whitespace-nowrap py-1.5 pr-3 text-xs text-fg/90 ${className}`}>{children}</td>;
+  return <td className={`num whitespace-nowrap py-2 pr-3 text-xs text-bone/90 ${className}`}>{children}</td>;
 }
 
 export default function AccuracyPage() {
@@ -39,93 +48,130 @@ export default function AccuracyPage() {
   const c2c = R.crowd.confirm;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 sm:py-12">
       {/* Header + summary */}
-      <section className="card p-5 sm:p-7">
+      <section className="pb-2">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <div className="text-xs font-bold uppercase tracking-widest text-lime">Pre-registered validation</div>
-            <h1 className="display mt-1 text-3xl text-fg sm:text-4xl">Does Wump actually work?</h1>
-            <p className="mt-2 max-w-2xl text-sm text-mute">
+            <div className="label fade-up text-molten">Pre-registered validation</div>
+            <KineticTitle
+              className="display mt-3 text-[clamp(3.2rem,10vw,7.5rem)]"
+              lines={[{ text: "Does it" }, { text: "actually work?", className: "text-volt" }]}
+            />
+            <p className="fade-up mt-4 max-w-2xl text-sm text-dust sm:text-base" style={{ ["--d" as string]: "350ms" }}>
               Both shipped features passed a pre-registered, time-ordered held-out test twice (TEST and CONFIRM). Every number below comes directly from{" "}
-              <code className="num text-fg">src/data/method-results.json</code>.
+              <code className="num text-bone">src/data/method-results.json</code>.
             </p>
           </div>
           <CgBadge />
         </div>
 
-        <div className="mt-5 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-2xl border border-lime/40 bg-lime/10 p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-lime">Caller timing (K3)</span>
-              <Badge label="PASSED TEST + CONFIRM" />
+        <div className="mt-8 grid gap-4 md:grid-cols-2">
+          <div className="panel fade-up p-5 sm:p-6" style={{ ["--d" as string]: "250ms" }}>
+            <div className="flex items-start justify-between gap-3">
+              <span className="label text-tide">Caller timing (K3)</span>
+              <Stamp label="PASSED TEST + CONFIRM" />
             </div>
-            <p className="mt-2 text-sm text-fg">
-              Caller window caught the 24 h peak <strong>{pct(k3t.hit)}</strong> vs <strong>{pct(k3t.hitPooled)}</strong> for a same-width all-KOL window (
-              <strong>{x2(k3t.lift)}</strong>, Holm p={pv(k3t.pHolm)}). Confirmed: <strong>{pct(k3c.hit)}</strong> vs{" "}
-              <strong>{pct(k3c.hitPooled)}</strong> ({x2(k3c.lift)}, p={pv(k3c.p)}).
+            <div className="mt-5">
+              <ProofBars
+                rows={[
+                  { label: "Caller window · TEST", value: k3t.hit, accent: true },
+                  { label: "Same-width all-KOL window", value: k3t.hitPooled },
+                ]}
+              />
+            </div>
+            <p className="mt-4 text-sm text-dust">
+              <strong className="text-bone">{x2(k3t.lift)}</strong> lift, Holm p={pv(k3t.pHolm)}. Confirmed: <strong className="text-bone">{pct(k3c.hit)}</strong> vs{" "}
+              <strong className="text-bone">{pct(k3c.hitPooled)}</strong> ({x2(k3c.lift)}, p={pv(k3c.p)}).
             </p>
           </div>
-          <div className="rounded-2xl border border-lime/40 bg-lime/10 p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-lime">Hold odds (C2)</span>
-              <Badge label="PASSED TEST + CONFIRM" />
+          <div className="panel fade-up p-5 sm:p-6" style={{ ["--d" as string]: "350ms" }}>
+            <div className="flex items-start justify-between gap-3">
+              <span className="label text-volt">Hold odds (C2)</span>
+              <Stamp label="PASSED TEST + CONFIRM" />
             </div>
-            <p className="mt-2 text-sm text-fg">
-              Brier skill <strong>+{pct(c2t.bss, 1)}</strong> over the base rate (AUC <strong>{c2t.auc.toFixed(2)}</strong>, Holm p={pv(c2t.pHolm)}).
-              Confirmed: <strong>+{pct(c2c.bss, 1)}</strong>, AUC <strong>{c2c.auc.toFixed(2)}</strong> (p={pv(c2c.p)}).
+            <div className="mt-5 grid grid-cols-2 gap-6">
+              <div>
+                <div className="label">Brier skill · TEST</div>
+                <CountUp value={c2t.bss * 100} decimals={1} prefix="+" suffix="%" className="display mt-1 block text-5xl text-volt sm:text-6xl" />
+              </div>
+              <div>
+                <div className="label">AUC · TEST</div>
+                <CountUp value={c2t.auc} decimals={2} className="display mt-1 block text-5xl text-bone sm:text-6xl" />
+              </div>
+            </div>
+            <p className="mt-4 text-sm text-dust">
+              Over the base rate, Holm p={pv(c2t.pHolm)}. Confirmed: <strong className="text-bone">+{pct(c2c.bss, 1)}</strong>, AUC{" "}
+              <strong className="text-bone">{c2c.auc.toFixed(2)}</strong> (p={pv(c2c.p)}).
             </p>
           </div>
         </div>
       </section>
 
       {/* Protocol */}
-      <section className="card p-5 sm:p-6">
-        <h2 className="display text-2xl text-fg">Method &amp; pre-registration</h2>
-        <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-mute">
-          <li>
-            <strong className="text-fg">PREREG</strong> committed <code className="num text-fg">{sh(R.source.prereg.commit)}</code> at{" "}
-            {R.source.prereg.at ? new Date(R.source.prereg.at).toISOString().replace(".000Z", "Z") : "–"}, before any outcome metric was computed:
-            specifications, metrics, baselines, time splits, and pass rules.
-          </li>
-          <li>
-            <strong className="text-fg">FREEZE</strong> committed <code className="num text-fg">{sh(R.source.freeze.commit)}</code> at{" "}
-            {R.source.freeze.at ? new Date(R.source.freeze.at).toISOString().replace(".000Z", "Z") : "–"} with parameters tuned on DEV only, before any
-            TEST or CONFIRM outcome was evaluated.
-          </li>
-          <li>
-            Time-ordered splits <strong className="text-fg">DEV → TEST → CONFIRM</strong>. Holm multiple-testing correction applied on TEST; CONFIRM ran
-            once on strictly later data.
-          </li>
-          <li>
-            <strong className="text-fg">No look-ahead</strong>: KOL history uses only calls whose 24 h outcome resolved before the test call (scored from
-            CoinGecko OHLCV); crowd features use only on-chain transactions before graduation (label scored from CoinGecko 1 h post-graduation candles).
-          </li>
-        </ul>
-        <p className="mt-3 text-xs text-mute">
+      <Reveal as="section" className="panel p-5 sm:p-7">
+        <RevealItem>
+          <h2 className="display text-4xl">
+            Method &amp; <span className="serif text-molten">pre-registration</span>
+          </h2>
+        </RevealItem>
+        <ol className="mt-5 grid gap-px border border-rule bg-rule md:grid-cols-2">
+          {[
+            [
+              "PREREG",
+              <>
+                committed <code className="num text-bone">{sh(R.source.prereg.commit)}</code> at{" "}
+                {R.source.prereg.at ? new Date(R.source.prereg.at).toISOString().replace(".000Z", "Z") : "–"}, before any outcome metric was computed:
+                specifications, metrics, baselines, time splits, and pass rules.
+              </>,
+            ],
+            [
+              "FREEZE",
+              <>
+                committed <code className="num text-bone">{sh(R.source.freeze.commit)}</code> at{" "}
+                {R.source.freeze.at ? new Date(R.source.freeze.at).toISOString().replace(".000Z", "Z") : "–"} with parameters tuned on DEV only, before any
+                TEST or CONFIRM outcome was evaluated.
+              </>,
+            ],
+            ["DEV → TEST → CONFIRM", <>Time-ordered splits. Holm multiple-testing correction applied on TEST; CONFIRM ran once on strictly later data.</>],
+            [
+              "NO LOOK-AHEAD",
+              <>
+                KOL history uses only calls whose 24 h outcome resolved before the test call (scored from CoinGecko OHLCV); crowd features use only on-chain
+                transactions before graduation (label scored from CoinGecko 1 h post-graduation candles).
+              </>,
+            ],
+          ].map(([k, v], i) => (
+            <li key={i} className="bg-ink-2 p-4">
+              <div className="flex items-center gap-3">
+                <span className="num text-xs text-molten">0{i + 1}</span>
+                <span className="label text-bone">{k}</span>
+              </div>
+              <p className="mt-2 text-sm text-dust">{v}</p>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-4 text-xs text-dust">
           Full protocol &amp; methodology:{" "}
-          <a
-            className="underline decoration-line underline-offset-2 hover:text-lime"
-            href="https://github.com/gsas-bit23/wump/tree/main/docs/research"
-            target="_blank"
-            rel="noreferrer"
-          >
+          <a className="link-u text-bone hover:text-volt" href="https://github.com/gsas-bit23/wump/tree/main/docs/research" target="_blank" rel="noreferrer">
             docs/research/
           </a>{" "}
           (PREREG &amp; FREEZE commits).
         </p>
-      </section>
+      </Reveal>
 
       {/* KOL K3 */}
-      <section id="kol" className="card scroll-mt-20 p-5 sm:p-6">
+      <section id="kol" className="panel scroll-mt-20 p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="display text-2xl text-fg">Caller timing windows (K3)</h2>
+          <h2 className="display text-4xl">
+            Caller timing <span className="serif text-tide">windows</span> <span className="label align-middle">K3</span>
+          </h2>
           <CgBadge />
         </div>
-        <p className="mt-1 text-sm text-mute">
+        <p className="mt-2 text-sm text-dust">
           {R.kol.data}. Hit = actual peak time fell inside the window. Comparator: the same-width all-KOL pooled window.
         </p>
-        <div className="mt-3 overflow-x-auto">
+        <div className="mt-4 overflow-x-auto">
           <table className="w-full">
             <thead>
               <tr>
@@ -142,7 +188,7 @@ export default function AccuracyPage() {
               </tr>
             </thead>
             <tbody>
-              <tr className="border-t border-line/60">
+              <tr className="border-t border-rule">
                 <Td className="font-sans font-semibold">TEST (shrunk, n₀={R.kol.n0})</Td>
                 <Td>
                   {k3t.nCalls.toLocaleString("en-US")} / {k3t.nKols}
@@ -158,8 +204,8 @@ export default function AccuracyPage() {
                   <Badge label="PASS" />
                 </Td>
               </tr>
-              <tr className="border-t-2 border-line">
-                <Td className="font-sans font-semibold text-lime">CONFIRM</Td>
+              <tr className="border-t-2 border-bone/30">
+                <Td className="font-sans font-semibold text-volt">CONFIRM</Td>
                 <Td>
                   {k3c.nCalls.toLocaleString("en-US")} / {k3c.nKols}
                 </Td>
@@ -177,7 +223,7 @@ export default function AccuracyPage() {
             </tbody>
           </table>
         </div>
-        <ul className="mt-3 list-disc space-y-1 pl-5 text-xs text-mute">
+        <ul className="mt-4 list-disc space-y-1 pl-5 text-xs text-dust">
           <li>
             Median K3 window on TEST: {mins(k3t.medianWindowMin![0])} → {mins(k3t.medianWindowMin![1])} after the call. Windows are wide; the proven edge
             is placement, not minute-level precision.
@@ -191,16 +237,18 @@ export default function AccuracyPage() {
       </section>
 
       {/* Crowd C2 */}
-      <section id="crowd" className="card scroll-mt-20 p-5 sm:p-6">
+      <section id="crowd" className="panel scroll-mt-20 p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="display text-2xl text-fg">Will it hold? (C2 — pump.fun graduates)</h2>
+          <h2 className="display text-4xl">
+            Will it <span className="serif text-volt">hold?</span> <span className="label align-middle">C2 · pump.fun graduates</span>
+          </h2>
           <CgBadge />
         </div>
-        <p className="mt-1 text-sm text-mute">
+        <p className="mt-2 text-sm text-dust">
           {R.crowd.data}. L2 logistic regression on POD + Helius pre-graduation features. Splits: DEV {R.crowd.splits.dev}, TEST {R.crowd.splits.test},
           CONFIRM {R.crowd.splits.confirm}.
         </p>
-        <div className="mt-3 overflow-x-auto">
+        <div className="mt-4 overflow-x-auto">
           <table className="w-full">
             <thead>
               <tr>
@@ -217,7 +265,7 @@ export default function AccuracyPage() {
               </tr>
             </thead>
             <tbody>
-              <tr className="border-t border-line/60">
+              <tr className="border-t border-rule">
                 <Td className="font-sans font-semibold">TEST (C2 + Helius)</Td>
                 <Td>{c2t.n}</Td>
                 <Td>{c2t.brier.toFixed(4)}</Td>
@@ -231,8 +279,8 @@ export default function AccuracyPage() {
                   <Badge label="PASS" />
                 </Td>
               </tr>
-              <tr className="border-t-2 border-line">
-                <Td className="font-sans font-semibold text-lime">CONFIRM</Td>
+              <tr className="border-t-2 border-bone/30">
+                <Td className="font-sans font-semibold text-volt">CONFIRM</Td>
                 <Td>{c2c.n}</Td>
                 <Td>{c2c.brier.toFixed(4)}</Td>
                 <Td>{c2c.brierBase.toFixed(4)}</Td>
@@ -249,43 +297,39 @@ export default function AccuracyPage() {
           </table>
         </div>
 
-        <h3 className="mt-5 text-sm font-bold uppercase tracking-wider text-fg">Calibration (CONFIRM deciles)</h3>
-        <div className="mt-2 grid grid-cols-5 gap-1.5 sm:grid-cols-10">
-          {R.crowd.calibrationConfirm.map((d, i) => (
-            <div key={i} className="rounded-lg border border-line/70 bg-bg/50 px-1.5 py-1.5 text-center">
-              <div className="num text-[11px] text-mute">said {pct(d.pred)}</div>
-              <div className={`num text-sm font-bold ${Math.abs(d.obs - d.pred) > 0.12 ? "text-gold" : "text-fg"}`}>{pct(d.obs)}</div>
-              <div className="num text-[10px] text-mute">n={d.n}</div>
-            </div>
-          ))}
+        <h3 className="label mt-8 text-bone">Calibration · CONFIRM deciles</h3>
+        <div className="mt-4">
+          <CalibrationChart deciles={R.crowd.calibrationConfirm} />
         </div>
-        <p className="mt-2 text-xs text-mute">
+        <p className="mt-3 text-xs text-dust">
           Top decile is well calibrated; the second-highest decile is over-confident (highlighted in gold). That is why Wump displays buckets rather than
-          exact percentages: <strong className="text-fg">LOW</strong> p &lt; {R.crowd.displayBuckets.lowBelow}, <strong className="text-fg">MED</strong>{" "}
-          {R.crowd.displayBuckets.lowBelow}–{R.crowd.displayBuckets.highFrom}, <strong className="text-fg">HIGH</strong> ≥{" "}
+          exact percentages: <strong className="text-bone">LOW</strong> p &lt; {R.crowd.displayBuckets.lowBelow}, <strong className="text-bone">MED</strong>{" "}
+          {R.crowd.displayBuckets.lowBelow}–{R.crowd.displayBuckets.highFrom}, <strong className="text-bone">HIGH</strong> ≥{" "}
           {R.crowd.displayBuckets.highFrom}. On CONFIRM those buckets held {pct(R.crowd.displayBuckets.confirmObserved.low.rate)} /{" "}
           {pct(R.crowd.displayBuckets.confirmObserved.medium.rate)} / {pct(R.crowd.displayBuckets.confirmObserved.high.rate)} of the time.
         </p>
       </section>
 
       {/* Honest limits */}
-      <section className="card p-5 sm:p-6">
-        <h2 className="display text-2xl text-fg">Honest limits</h2>
-        <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-mute">
+      <section className="border border-dashed border-amber/50 p-5 sm:p-7">
+        <h2 className="display text-4xl">
+          Honest <span className="serif text-amber">limits</span>
+        </h2>
+        <ul className="mt-4 list-disc space-y-1.5 pl-5 text-sm text-dust">
           <li>
-            <strong className="text-fg">Caller windows (K3)</strong>: windows are wide (median ~25m–9h); timing only, never peak size or price targets;
+            <strong className="text-bone">Caller windows (K3)</strong>: windows are wide (median ~25m–9h); timing only, never peak size or price targets;
             covers public Telegram KOL channels (HitShit dataset, not X-only callers).
           </li>
           <li>
-            <strong className="text-fg">Hold odds (C2)</strong>: trained on ~8 days of pump.fun graduations (Dec 5–13, 2026) from one launchpad with a
+            <strong className="text-bone">Hold odds (C2)</strong>: trained on ~8 days of pump.fun graduations (Dec 5–13, 2026) from one launchpad with a
             single 1 h label; one upper decile was over-confident on CONFIRM. Tokens not in the POD feed show &ldquo;no data&rdquo;.
           </li>
           <li>Past patterns with known error rates — not financial advice.</li>
         </ul>
       </section>
 
-      <p className="text-center text-xs text-mute">
-        <Link href="/docs" className="underline decoration-line underline-offset-2 hover:text-lime">
+      <p className="text-center text-xs text-dust">
+        <Link href="/docs" className="link-u label text-bone hover:text-volt">
           Methods, CoinGecko API &amp; MCP →
         </Link>
       </p>

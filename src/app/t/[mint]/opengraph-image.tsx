@@ -10,9 +10,9 @@ export const alt = "wump: when callers usually dump, and will it hold";
 const L1440 = Math.log1p(1440);
 const xPct = (min: number) => Math.round((Math.log1p(Math.max(0, Math.min(1440, min))) / L1440) * 1000) / 10;
 const HOLD: Record<string, { label: string; color: string }> = {
-  low: { label: "LOW", color: "#ff3d9a" },
-  medium: { label: "MED", color: "#f6c235" },
-  high: { label: "HIGH", color: "#b8f53a" },
+  low: { label: "LOW", color: "#ff5a1f" },
+  medium: { label: "MED", color: "#ffc23d" },
+  high: { label: "HIGH", color: "#d4ff3a" },
 };
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
@@ -74,8 +74,8 @@ export default async function Image({ params }: { params: Promise<{ mint: string
           height: "100%",
           display: "flex",
           flexDirection: "column",
-          background: "linear-gradient(135deg, #070b17 0%, #0e1733 65%, #190f2e 100%)",
-          color: "#eef3ff",
+          background: "linear-gradient(135deg, #0b0a09 0%, #141210 70%, #1e1410 100%)",
+          color: "#efe8da",
           padding: 54,
           fontFamily: "sans-serif",
         }}
@@ -83,19 +83,19 @@ export default async function Image({ params }: { params: Promise<{ mint: string
         {/* Top bar */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 16 }}>
-            <div style={{ fontSize: 54, fontWeight: 900, color: "#b8f53a", letterSpacing: -1 }}>
+            <div style={{ fontSize: 54, fontWeight: 900, color: "#d4ff3a", letterSpacing: -1 }}>
               wump
             </div>
-            <div style={{ fontSize: 24, color: "#8e9cc7" }}>know when callers dump</div>
+            <div style={{ fontSize: 24, color: "#a59d90" }}>know when callers dump</div>
           </div>
           {priceStr ? (
             <div
               style={{
                 fontSize: 28,
                 fontWeight: 800,
-                color: "#eef3ff",
-                background: "#172347",
-                border: "2px solid #233362",
+                color: "#efe8da",
+                background: "#1e1b18",
+                border: "2px solid #2c2824",
                 borderRadius: 14,
                 padding: "8px 18px",
                 display: "flex",
@@ -116,15 +116,15 @@ export default async function Image({ params }: { params: Promise<{ mint: string
                   width: 112,
                   height: 112,
                   borderRadius: 112,
-                  border: "6px solid #f6c235",
-                  background: "#172347",
+                  border: "6px solid #ffc23d",
+                  background: "#1e1b18",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                   overflow: "hidden",
                   fontSize: 38,
                   fontWeight: 900,
-                  color: "#f6c235",
+                  color: "#ffc23d",
                 }}
               >
                 {logoUrl ? (
@@ -137,7 +137,7 @@ export default async function Image({ params }: { params: Promise<{ mint: string
                 <div style={{ fontSize: 64, fontWeight: 900, lineHeight: 1.05 }}>
                   {`$${symbol.slice(0, 12)}`}
                 </div>
-                <div style={{ fontSize: 22, color: "#8e9cc7", marginTop: 6 }}>
+                <div style={{ fontSize: 22, color: "#a59d90", marginTop: 6 }}>
                   {`${mint.slice(0, 6)}...${mint.slice(-6)}`}
                 </div>
               </div>
@@ -146,8 +146,8 @@ export default async function Image({ params }: { params: Promise<{ mint: string
             <div
               style={{
                 marginTop: 24,
-                background: "rgba(184, 245, 58, 0.10)",
-                border: "2px solid rgba(184, 245, 58, 0.45)",
+                background: "rgba(212, 255, 58, 0.10)",
+                border: "2px solid rgba(212, 255, 58, 0.45)",
                 borderRadius: 20,
                 padding: "22px 26px",
                 display: "flex",
@@ -155,7 +155,7 @@ export default async function Image({ params }: { params: Promise<{ mint: string
                 gap: 8,
               }}
             >
-              <div style={{ fontSize: 18, fontWeight: 800, color: "#b8f53a", letterSpacing: 2 }}>
+              <div style={{ fontSize: 18, fontWeight: 800, color: "#d4ff3a", letterSpacing: 2 }}>
                 WUMP SAYS
               </div>
               <div
@@ -163,7 +163,7 @@ export default async function Image({ params }: { params: Promise<{ mint: string
                   fontSize: verdict.length > 160 ? 22 : verdict.length > 110 ? 25 : 28,
                   fontWeight: 800,
                   lineHeight: 1.25,
-                  color: "#eef3ff",
+                  color: "#efe8da",
                 }}
               >
                 {verdict.slice(0, 230)}
@@ -177,23 +177,23 @@ export default async function Image({ params }: { params: Promise<{ mint: string
               display: "flex",
               flexDirection: "column",
               flex: 0.85,
-              background: "rgba(17, 26, 52, 0.85)",
-              border: "2px solid #233362",
+              background: "rgba(20, 18, 16, 0.9)",
+              border: "2px solid #2c2824",
               borderRadius: 22,
               padding: 24,
               justifyContent: "space-between",
             }}
           >
-            <div style={{ fontSize: 18, fontWeight: 800, color: "#38bdf8", letterSpacing: 1.5, display: "flex" }}>
+            <div style={{ fontSize: 18, fontWeight: 800, color: "#6fe7e0", letterSpacing: 1.5, display: "flex" }}>
               WHEN CALLERS USUALLY DUMP
             </div>
             {win ? (
               <div style={{ display: "flex", flexDirection: "column", marginTop: 8 }}>
-                <div style={{ fontSize: 44, fontWeight: 900, color: "#eef3ff", display: "flex" }}>{fmtWindow(win.s, win.e)}</div>
-                <div style={{ fontSize: 18, color: "#8e9cc7", display: "flex" }}>
+                <div style={{ fontSize: 44, fontWeight: 900, color: "#efe8da", display: "flex" }}>{fmtWindow(win.s, win.e)}</div>
+                <div style={{ fontSize: 18, color: "#a59d90", display: "flex" }}>
                   {`after posting · ${win.who.slice(0, 28)}`}
                 </div>
-                <div style={{ position: "relative", marginTop: 18, height: 26, background: "#0c1327", borderRadius: 8, display: "flex" }}>
+                <div style={{ position: "relative", marginTop: 18, height: 26, background: "#141210", borderRadius: 8, display: "flex" }}>
                   <div
                     style={{
                       position: "absolute",
@@ -201,12 +201,12 @@ export default async function Image({ params }: { params: Promise<{ mint: string
                       width: `${Math.max(2, xPct(win.e) - xPct(win.s))}%`,
                       top: 0,
                       bottom: 0,
-                      background: "rgba(56, 189, 248, 0.75)",
+                      background: "rgba(111, 231, 224, 0.75)",
                       borderRadius: 8,
                     }}
                   />
                 </div>
-                <div style={{ position: "relative", height: 22, fontSize: 15, color: "#8e9cc7", marginTop: 6, display: "flex" }}>
+                <div style={{ position: "relative", height: 22, fontSize: 15, color: "#a59d90", marginTop: 6, display: "flex" }}>
                   {[
                     { t: "call", m: 0 },
                     { t: "10m", m: 10 },
@@ -221,17 +221,17 @@ export default async function Image({ params }: { params: Promise<{ mint: string
                 </div>
               </div>
             ) : (
-              <div style={{ fontSize: 22, color: "#8e9cc7", display: "flex" }}>No tracked caller yet</div>
+              <div style={{ fontSize: 22, color: "#a59d90", display: "flex" }}>No tracked caller yet</div>
             )}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 14 }}>
-              <div style={{ fontSize: 18, fontWeight: 800, color: "#8e9cc7", letterSpacing: 1.5, display: "flex" }}>WILL IT HOLD?</div>
+              <div style={{ fontSize: 18, fontWeight: 800, color: "#a59d90", letterSpacing: 1.5, display: "flex" }}>WILL IT HOLD?</div>
               <div
                 style={{
                   display: "flex",
                   fontSize: 32,
                   fontWeight: 900,
-                  color: hold ? hold.color : "#8e9cc7",
-                  border: `3px solid ${hold ? hold.color : "#233362"}`,
+                  color: hold ? hold.color : "#a59d90",
+                  border: `3px solid ${hold ? hold.color : "#2c2824"}`,
                   borderRadius: 14,
                   padding: "2px 16px",
                 }}
@@ -250,11 +250,11 @@ export default async function Image({ params }: { params: Promise<{ mint: string
             justifyContent: "space-between",
             alignItems: "center",
             fontSize: 20,
-            color: "#8e9cc7",
+            color: "#a59d90",
           }}
         >
           <span>Past patterns, not advice · Data by Coingecko API · Solana via Helius</span>
-          <span style={{ color: "#b8f53a", fontWeight: 700 }}>wump</span>
+          <span style={{ color: "#d4ff3a", fontWeight: 700 }}>wump</span>
         </div>
       </div>
     ),
