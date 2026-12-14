@@ -138,9 +138,52 @@ export interface PaperResolvedItem {
   };
 }
 
+/** A logger outage recorded by the worker in wump_kv['paper_state'].v.gaps (events in it were skipped, never backfilled). */
+export interface PaperGap {
+  from: string;
+  to: string | null; // null = still offline
+  reason: string | null;
+}
+
+/** Validates the raw paper_state.gaps array; drops malformed entries; oldest first. */
+export function parseGaps(raw: unknown): PaperGap[] {
+  if (!Array.isArray(raw)) return [];
+  const ok = (v: unknown): v is string => typeof v === "string" && Number.isFinite(Date.parse(v));
+  return raw
+    .filter((g): g is Record<string, unknown> => !!g && typeof g === "object" && ok((g as Record<string, unknown>).from))
+    .map((g) => ({
+      from: g.from as string,
+      to: ok(g.to) ? g.to : null,
+      reason: typeof g.reason === "string" ? g.reason : null,
+    }))
+    .sort((a, b) => Date.parse(a.from) - Date.parse(b.from));
+}
+
+/** Short public cause for a gap: the stored reason is an internal note. */
+export function gapCause(reason: string | null): string | null {
+  if (!reason) return null;
+  return /box|restart|replac|reboot|server/i.test(reason) ? "server restart" : null;
+}
+
+const PKT_PARTS = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Karachi",
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** "Dec 13, 17:31 – Dec 14, 09:12 PKT" or "since Dec 13, 17:31 PKT" for an open gap. */
+export function fmtGapRange(g: PaperGap): string {
+  const f = (iso: string) => PKT_PARTS.format(new Date(iso));
+  return g.to ? `${f(g.from)} – ${f(g.to)} PKT` : `since ${f(g.from)} PKT`;
+}
+
 export interface PaperData {
   ok: boolean;
   startedAt: string | null;
+  gaps: PaperGap[];
   k3: PaperSummaryRow | null;
   c2: PaperSummaryRow | null;
   recentK3: PaperResolvedItem[];
@@ -157,7 +200,7 @@ export async function getPaperData(limit = 12): Promise<PaperData> {
   try {
     const [summary, state, recentK3, recentC2, hcRows] = await Promise.all([
       supaSelect<PaperSummaryRow>("wump_paper_summary?select=*"),
-      supaSelect<{ v: { started_at?: string } }>("wump_kv?k=eq.paper_state&select=v"),
+      supaSelect<{ v: { started_at?: string; gaps?: unknown } }>("wump_kv?k=eq.paper_state&select=v"),
       supaSelect<PaperResolvedItem>(
         `wump_paper_resolutions?select=${RES_COLS}&status=eq.ok&p.kind=eq.k3&p.k3_source=eq.kol&order=resolved_at.desc,prediction_id.desc&limit=${limit}`,
       ),
@@ -177,6 +220,7 @@ export async function getPaperData(limit = 12): Promise<PaperData> {
     return {
       ok: true,
       startedAt: state[0]?.v?.started_at ?? null,
+      gaps: parseGaps(state[0]?.v?.gaps),
       k3: summary.find((s) => s.kind === "k3") ?? null,
       c2: summary.find((s) => s.kind === "c2") ?? null,
       recentK3,
@@ -185,7 +229,7 @@ export async function getPaperData(limit = 12): Promise<PaperData> {
       hc: hcRows ? hcScore(hcRows) : null,
     };
   } catch {
-    return { ok: false, startedAt: null, k3: null, c2: null, recentK3: [], recentC2: [], kolNames: {}, hc: null };
+    return { ok: false, startedAt: null, gaps: [], k3: null, c2: null, recentK3: [], recentC2: [], kolNames: {}, hc: null };
   }
 }
 
@@ -203,10 +247,7 @@ export function fmtPkt(iso: string | null | undefined): string {
   if (!iso) return "–";
   const d = new Date(iso);
   if (!Number.isFinite(d.getTime())) return "–";
-  return (
-    new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Karachi", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(d) +
-    " PKT"
-  );
+  return PKT_PARTS.format(d) + " PKT";
 }
 
 export function fmtAgo(iso: string | null | undefined, nowMs = Date.now()): string {

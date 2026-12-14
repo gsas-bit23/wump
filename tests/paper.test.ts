@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { pooledHistogram } from "../src/lib/kol-window.ts";
-import { c2Score, fmtOffset, k3Score, type PaperSummaryRow } from "../src/lib/paper.ts";
+import { c2Score, fmtGapRange, fmtOffset, fmtPkt, gapCause, k3Score, parseGaps, type PaperSummaryRow } from "../src/lib/paper.ts";
 import {
   buildK3Prediction,
   k3Before,
@@ -204,4 +204,31 @@ test("high-confidence live score applies the frozen rules to stored features (K3
   assert.equal(s.c2.precision, 0.5);
   assert.equal(s.c2.nAll, 4);
   assert.equal(s.c2.heldAll, 0.5);
+});
+
+test("parseGaps: validates, drops malformed entries, sorts oldest first", () => {
+  assert.deepEqual(parseGaps(null), []);
+  assert.deepEqual(parseGaps({}), []);
+  const g = parseGaps([
+    { from: "2026-12-20T00:00:00Z", to: null, reason: 7 },
+    { from: "nope", to: "2026-12-14T04:12:44.077Z" },
+    "x",
+    { from: "2026-12-13T12:31:52Z", to: "2026-12-14T04:12:44.077Z", reason: "box replaced; worker down", skipped_shill_ids_after: 87802 },
+  ]);
+  assert.deepEqual(g, [
+    { from: "2026-12-13T12:31:52Z", to: "2026-12-14T04:12:44.077Z", reason: "box replaced; worker down" },
+    { from: "2026-12-20T00:00:00Z", to: null, reason: null },
+  ]);
+});
+
+test("fmtGapRange: PKT (UTC+5), 24h clock, open gaps", () => {
+  assert.equal(fmtGapRange({ from: "2026-12-13T12:31:52Z", to: "2026-12-14T04:12:44.077Z", reason: null }), "Dec 13, 17:31 – Dec 14, 09:12 PKT");
+  assert.equal(fmtGapRange({ from: "2026-12-13T19:05:00Z", to: null, reason: null }), "since Dec 14, 00:05 PKT");
+  assert.equal(fmtPkt("2026-12-13T19:05:00Z"), "Dec 14, 00:05 PKT");
+});
+
+test("gapCause: short public label only for restarts", () => {
+  assert.equal(gapCause("box replaced; worker down; K3 shills ... skipped"), "server restart");
+  assert.equal(gapCause("CoinGecko outage"), null);
+  assert.equal(gapCause(null), null);
 });

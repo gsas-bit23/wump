@@ -10,9 +10,12 @@ import {
   HC_MIN_N,
   fmtAgo,
   fmtOffset,
+  fmtGapRange,
   fmtPkt,
+  gapCause,
   getPaperData,
   k3Score,
+  type PaperGap,
   type PaperResolvedItem,
   type PaperSummaryRow,
 } from "@/lib/paper";
@@ -54,6 +57,26 @@ function Pending({ row, horizon }: { row: PaperSummaryRow | null; horizon: strin
       ) : null}
       . Each resolves {horizon} after the event.
     </p>
+    </div>
+  );
+}
+
+/** Honest note for logger outages (wump_kv paper_state.gaps): events in them were skipped, never backfilled. */
+function GapNote({ gaps }: { gaps: PaperGap[] }) {
+  if (!gaps.length) return null;
+  return (
+    <div role="note" className="fade-up mt-5 max-w-3xl border border-amber/50 px-3 py-2.5 text-sm" style={{ ["--d" as string]: "500ms" }}>
+      <div className="label text-[10px] text-amber">Data gap{gaps.length > 1 ? "s" : ""} · both sections</div>
+      {gaps.map((g) => {
+        const cause = gapCause(g.reason);
+        return (
+          <p key={g.from} className="mt-1 text-dust">
+            Logger offline <strong className="num font-semibold text-bone">{fmtGapRange(g)}</strong>
+            {cause ? ` (${cause})` : ""}.{" "}
+            {g.to ? "Calls and graduations in that window weren’t logged or backfilled." : "New calls and graduations aren’t being logged right now."}
+          </p>
+        );
+      })}
     </div>
   );
 }
@@ -220,6 +243,7 @@ export default async function TrackPage() {
               </Link>
             </p>
             {d.startedAt ? <p className="label fade-up mt-3" style={{ ["--d" as string]: "450ms" }}>Running since {fmtPkt(d.startedAt)}</p> : null}
+            <GapNote gaps={d.gaps} />
           </div>
           <CgBadge />
         </div>

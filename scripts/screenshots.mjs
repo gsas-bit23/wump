@@ -3,7 +3,8 @@
 // and asserts: 0 console errors, 0 page errors, 0 mobile horizontal overflow, visible "Data by Coingecko API".
 // Scrolls each page top→bottom first so in-view reveal animations have played before the full-page capture.
 // Usage: node scripts/screenshots.mjs <kolMint> <gradMint>
-//   env: WUMP_TEST_URL (default http://127.0.0.1:3099), PW_MODULE (path to playwright / playwright-core), CHROME_PATH
+//   env: WUMP_TEST_URL (default http://127.0.0.1:3099), PW_MODULE (path to playwright / playwright-core), CHROME_PATH,
+//        SHOTS (optional comma list of output-name prefixes to capture, e.g. SHOTS=track-)
 
 import fs from "node:fs";
 import path from "node:path";
@@ -29,8 +30,12 @@ async function playThrough(page) {
   await page.waitForTimeout(900);
 }
 
+const ONLY = process.env.SHOTS ? process.env.SHOTS.split(",").filter(Boolean) : null;
+const wanted = (outFile) => !ONLY || ONLY.some((o) => outFile.startsWith(o));
+
 let failures = 0;
 async function shot(context, urlPath, outFile, { fullPage = true, scrollY = 0, waitMs = 2600 } = {}) {
+  if (!wanted(outFile)) return;
   const page = await context.newPage();
   const errs = [];
   page.on("console", (m) => m.type() === "error" && errs.push(m.text()));
@@ -82,7 +87,7 @@ await shot(desktop, "/docs", "docs-desktop.png");
 await shot(mobile, "/docs", "docs-mobile.png");
 
 // Share card (OG image, 1200×630)
-{
+if (wanted("share-card.png")) {
   const page = await desktop.newPage();
   const r = await page.goto(`${BASE}/t/${KOL}/opengraph-image`, { timeout: 60_000 });
   fs.writeFileSync(path.join(OUT_DIR, "share-card.png"), await r.body());

@@ -152,6 +152,14 @@ export default function DocsPage() {
             under the 25k budget. If a cap is ever hit, unresolved rows stay pending. They are never guessed. Missing candles or pools count as
             &ldquo;no data&rdquo;, shown separately.
           </li>
+          <li>
+            <strong className="text-bone">Gaps</strong>: if the logger is ever offline, events in that window are skipped, never backfilled (a late prediction
+            would no longer come before the outcome), and the gap is listed at the top of{" "}
+            <Link href="/track" className="link-u text-bone hover:text-volt">
+              /track
+            </Link>
+            .
+          </li>
         </ul>
       </Section>
 
