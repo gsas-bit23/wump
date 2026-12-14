@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef } from "react";
-import { useReducedMotion } from "motion/react";
+import usePrefersReducedMotion from "@/components/motion/usePrefersReducedMotion";
 import DumpDial, { DIAL_FINAL, type DialState } from "@/components/dial/DumpDial";
 import { dotsFromBins, fmtDialTime, fracToMin } from "@/lib/dial";
 import type { LandingDial } from "@/lib/landing";
@@ -19,7 +19,7 @@ interface Chapter {
 export default function Story({ dial }: { dial: LandingDial }) {
   const root = useRef<HTMLElement>(null);
   const state = useRef<DialState>({ hand: 0, dots: 0, win: 0, ping: 0, handOn: 0 });
-  const reduced = useReducedMotion() ?? false;
+  const reduced = usePrefersReducedMotion();
   const perDot = Math.max(1, Math.round(dial.nCalls / 640));
   const dots = useMemo(() => dotsFromBins(dial.bins, perDot, 11), [dial.bins, perDot]);
   const w = dial.window;
@@ -143,7 +143,7 @@ export default function Story({ dial }: { dial: LandingDial }) {
           {chapters.map((c) => (
             <li key={c.k}>
               <div className="label text-molten">{c.k}</div>
-              <h3 className="display mt-2 text-4xl sm:text-5xl">{c.title}</h3>
+              <h2 className="display mt-2 text-4xl sm:text-5xl">{c.title}</h2>
               <p className="mt-2 max-w-md text-dust">{c.sub}</p>
             </li>
           ))}
@@ -174,7 +174,7 @@ export default function Story({ dial }: { dial: LandingDial }) {
                 className="pointer-events-none absolute inset-0 translate-y-6 opacity-0 transition-[opacity,transform] duration-700 ease-[cubic-bezier(.16,1,.3,1)] data-[on=1]:pointer-events-auto data-[on=1]:translate-y-0 data-[on=1]:opacity-100"
               >
                 <div className="label text-molten">{c.k}</div>
-                <h3 className="display mt-3 text-[clamp(2.4rem,6.2vw,5.2rem)]">{c.title}</h3>
+                <h2 className="display mt-3 text-[clamp(2.4rem,6.2vw,5.2rem)]">{c.title}</h2>
                 <p className="mt-3 max-w-md text-[15px] leading-relaxed text-dust sm:text-base">{c.sub}</p>
               </div>
             ))}

@@ -1,5 +1,6 @@
 "use client";
-import { animate, useInView, useReducedMotion } from "motion/react";
+import usePrefersReducedMotion from "@/components/motion/usePrefersReducedMotion";
+import { animate, useInView } from "motion/react";
 import { useEffect, useRef } from "react";
 
 /** Counts from 0 to `value` when scrolled into view. Server HTML already contains the final value (no layout shift, no-JS safe). */
@@ -22,7 +23,7 @@ export default function CountUp({
 }) {
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true, amount: 0.6 });
-  const reduced = useReducedMotion();
+  const reduced = usePrefersReducedMotion();
   const fmt = (v: number) =>
     `${prefix}${locale ? v.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) : v.toFixed(decimals)}${suffix}`;
 

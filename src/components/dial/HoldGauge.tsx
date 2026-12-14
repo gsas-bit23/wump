@@ -1,5 +1,6 @@
 "use client";
-import { m, useInView, useReducedMotion } from "motion/react";
+import usePrefersReducedMotion from "@/components/motion/usePrefersReducedMotion";
+import { m, useInView } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import type { HoldBucket } from "@/lib/types";
 
@@ -37,7 +38,7 @@ export default function HoldGauge({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { amount: 0.4 });
-  const reduced = useReducedMotion();
+  const reduced = usePrefersReducedMotion();
   const [step, setStep] = useState(0);
   const order: HoldBucket[] = ["low", "medium", "high"];
 
@@ -98,8 +99,8 @@ export default function HoldGauge({
       {rates ? (
         <div className="mt-2 grid grid-cols-3 text-center">
           {ZONES.map((z) => (
-            <div key={z.b} className={`transition-opacity duration-500 ${shown === z.b ? "opacity-100" : "opacity-40"}`}>
-              <div className="num text-lg font-bold sm:text-xl" style={{ color: z.color }}>
+            <div key={z.b}>
+              <div className="num text-lg font-bold transition-colors duration-500 sm:text-xl" style={{ color: shown === z.b ? z.color : "var(--dust)" }}>
                 {rates[z.b] ?? "–"}
               </div>
               <div className="label text-[10px]">{z.label} held</div>

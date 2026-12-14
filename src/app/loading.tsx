@@ -3,7 +3,7 @@ import DialMark from "@/components/DialMark";
 /** Route-level loading state (server pages fetch live data): a spinning dial + scan line. */
 export default function Loading() {
   return (
-    <div className="mx-auto flex min-h-[60svh] max-w-7xl flex-col items-center justify-center gap-6 px-4" role="status" aria-live="polite">
+    <div className="mx-auto flex min-h-[100svh] max-w-7xl flex-col items-center justify-center gap-6 px-4" role="status" aria-live="polite">
       <div className="scale-[2.2]">
         <DialMark size={40} />
       </div>

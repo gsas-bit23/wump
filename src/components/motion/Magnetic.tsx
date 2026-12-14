@@ -1,11 +1,12 @@
 "use client";
-import { m, useMotionValue, useSpring, useReducedMotion } from "motion/react";
+import usePrefersReducedMotion from "@/components/motion/usePrefersReducedMotion";
+import { m, useMotionValue, useSpring } from "motion/react";
 import { useRef } from "react";
 
 /** Magnetic hover: the child drifts toward the pointer and springs back. */
 export default function Magnetic({ children, strength = 0.28, className = "" }: { children: React.ReactNode; strength?: number; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
-  const reduced = useReducedMotion();
+  const reduced = usePrefersReducedMotion();
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   const sx = useSpring(x, { stiffness: 260, damping: 18, mass: 0.4 });

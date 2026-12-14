@@ -231,6 +231,7 @@ body::after {
 /* ---------- kinetic type (CSS-only so it paints before hydration) ---------- */
 .kt-line {
   display: block;
+  white-space: nowrap;
   overflow: hidden;
   padding-bottom: 0.04em;
   margin-bottom: -0.04em;
