@@ -1,32 +1,45 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { m } from "motion/react";
 import SearchBar from "./SearchBar";
 import TokenChart from "./TokenChart";
-import WumpMascot, { TokenLogo } from "./WumpMascot";
+import { TokenLogo } from "./WumpMascot";
 import CgBadge from "./CgBadge";
-import {
-  ago,
-  fmtPrice,
-  fmtShortDur,
-  fmtUsd,
-  fmtWindow,
-  shortAddr,
-} from "@/lib/format";
+import DialMark from "./DialMark";
+import DumpDial from "./dial/DumpDial";
+import HoldGauge from "./dial/HoldGauge";
+import WindowStrip from "./token/WindowStrip";
+import HcBadge from "./token/HcBadge";
+import { ago, fmtPrice, fmtShortDur, fmtUsd, fmtWindow, shortAddr } from "@/lib/format";
 import type { CrowdHold, KolCallSignal, TokenReport } from "@/lib/types";
 
 const LOADING_STEPS = [
-  "Loading live Solana price, pool & candles (CoinGecko)...",
-  "Finding tracked callers who posted this token...",
-  "Placing each caller's past-peak window (K3)...",
-  "Checking pump.fun graduation hold odds (Helius C2)...",
+  "Loading live Solana price, pool & candles (CoinGecko)…",
+  "Finding tracked callers who posted this token…",
+  "Placing each caller's past-peak window (K3)…",
+  "Checking pump.fun graduation hold odds (Helius C2)…",
 ];
 
-const HOLD_STYLE: Record<string, { label: string; cls: string }> = {
-  low: { label: "LOW", cls: "border-pink/50 bg-pink/15 text-pink" },
-  medium: { label: "MED", cls: "border-gold/50 bg-gold/15 text-gold" },
-  high: { label: "HIGH", cls: "border-lime/50 bg-lime/15 text-lime" },
-};
+const DIAL_STATUS = { inside: "INSIDE THE WINDOW NOW", before: "WINDOW NOT OPEN YET", after: "WINDOW HAS CLOSED" };
+
+const EASE = [0.16, 1, 0.3, 1] as const;
+/** CSS entrance (paints before hydration, so no LCP delay for SSR'd reports). */
+const rise = (i: number) => ({ className: "fade-up", style: { ["--d" as string]: `${60 * i}ms` } });
+
+function CallerDial({ k, nowSec }: { k: KolCallSignal; nowSec: number }) {
+  const win = useMemo(() => ({ startMin: k.windowStartMin, endMin: k.windowEndMin }), [k.windowStartMin, k.windowEndMin]);
+  return (
+    <DumpDial
+      mode="token"
+      window={win}
+      elapsedMin={Math.max(0, (nowSec - k.shillTsSec) / 60)}
+      statusText={DIAL_STATUS}
+      ariaLabel={`Dump Dial for ${k.displayName}: window ${fmtWindow(k.windowStartMin, k.windowEndMin)} after the call; called ${ago(k.shillTs)}`}
+      className="mx-auto max-w-[380px]"
+    />
+  );
+}
 
 function fmtDex(dex: string | null): string {
   if (!dex) return "–";
@@ -39,40 +52,25 @@ function windowStatusText(k: KolCallSignal, nowSec: number): string {
   return `window closed ${ago(k.windowEndSec * 1000)}`;
 }
 
-function HcBadge({ text, href }: { text: string; href: string }) {
-  return (
-    <Link
-      href={href}
-      title="Pre-registered high-confidence rule, passed held-out TEST + CONFIRM. Live results on /track."
-      className="inline-flex items-center gap-1 rounded-full border border-gold/50 bg-gold/15 px-2 py-0.5 text-[11px] font-bold text-gold hover:border-gold"
-    >
-      <span aria-hidden="true">★</span> {text}
-    </Link>
-  );
-}
-
 function HoldCard({ crowd }: { crowd: CrowdHold }) {
-  const style = crowd.bucket ? HOLD_STYLE[crowd.bucket] : null;
   return (
-    <div className="card flex flex-col p-4 sm:p-5">
-      <h2 className="display text-xl text-fg">Will it hold?</h2>
-      {style ? (
+    <section className="panel flex flex-col p-5 sm:p-6" aria-labelledby="hold-h">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="hold-h" className="display text-3xl">
+          Will it <span className="serif text-volt">hold?</span>
+        </h2>
+        <span className="label">C2</span>
+      </div>
+      {crowd.bucket ? (
         <>
-          <div className="mt-3 flex items-center gap-3">
-            <span className={`display rounded-2xl border px-4 py-1.5 text-3xl ${style.cls}`}>{style.label}</span>
-            <span className="text-xs leading-snug text-mute">
-              odds it held its graduation price 1 h later
-            </span>
-          </div>
+          <HoldGauge bucket={crowd.bucket} className="mx-auto mt-4 w-full max-w-[300px]" title="Hold odds" />
+          <p className="mt-1 text-center text-xs leading-snug text-dust">odds it held its graduation price 1 h later</p>
           {crowd.highConfidence ? (
-            <div className="mt-3">
-              <HcBadge
-                text={crowd.outcomeWindowPassed ? "High-confidence: at graduation the model was confident it would hold" : "High-confidence: likely to hold"}
-                href="/track"
-              />
+            <div className="mt-3 flex justify-center">
+              <HcBadge text={crowd.outcomeWindowPassed ? "At graduation: confident it would hold" : "High-confidence: likely to hold"} />
             </div>
           ) : null}
-          <p className="mt-3 text-xs text-mute">
+          <p className="label mt-4 text-center normal-case tracking-normal">
             {crowd.outcomeWindowPassed
               ? `Judged at graduation (${ago(crowd.graduatedAt)}); the 1 h outcome has already happened.`
               : `Judged at graduation (${ago(crowd.graduatedAt)}).`}
@@ -80,26 +78,51 @@ function HoldCard({ crowd }: { crowd: CrowdHold }) {
         </>
       ) : (
         <>
-          <div className="mt-3">
-            <span className="display rounded-2xl border border-line bg-panel2 px-4 py-1.5 text-2xl text-mute">no data</span>
+          <div className="relative mx-auto mt-4 w-full max-w-[300px] opacity-40">
+            <HoldGauge bucket={null} title="Hold odds" />
           </div>
-          <p className="mt-3 text-xs text-mute">{crowd.reason ?? "Only for pump.fun graduates in the POD feed."}</p>
+          <div className="mt-1 text-center">
+            <span className="display text-3xl text-dust">no data</span>
+          </div>
+          <p className="mt-2 text-center text-xs text-dust">{crowd.reason ?? "Only for pump.fun graduates in the POD feed."}</p>
         </>
       )}
-      <Link href="/accuracy#crowd" className="mt-auto pt-3 text-[11px] font-semibold text-mute underline decoration-line underline-offset-2 hover:text-lime">
+      <Link href="/accuracy#crowd" className="label link-u mt-auto self-start pt-4 text-dust hover:text-volt">
         Calibration &amp; method →
       </Link>
+    </section>
+  );
+}
+
+function Loading({ mint, step }: { mint: string; step: number }) {
+  return (
+    <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
+      <SearchBar initialValue={mint} compact />
+      <div className="panel flex flex-col items-center justify-center px-6 py-16 text-center" role="status" aria-live="polite">
+        <div className="scale-[2.4] py-6">
+          <DialMark size={40} />
+        </div>
+        <h1 className="display mt-6 text-4xl sm:text-5xl">
+          Reading the <span className="serif text-molten">dial…</span>
+        </h1>
+        <ol className="mt-6 w-full max-w-md space-y-2 text-left">
+          {LOADING_STEPS.map((s, i) => (
+            <li key={s} className={`flex items-center gap-3 font-mono text-xs transition-colors duration-500 ${i <= step ? "text-bone" : "text-dust/50"}`}>
+              <span className={`inline-block h-2 w-2 ${i < step ? "bg-volt" : i === step ? "live-dot bg-molten" : "bg-rule"}`} />
+              {s}
+            </li>
+          ))}
+        </ol>
+        <div className="mt-6 h-[3px] w-full max-w-md overflow-hidden bg-ink-3">
+          <div className="h-full origin-left bg-volt transition-transform duration-700" style={{ transform: `scaleX(${((step + 1) / LOADING_STEPS.length) * 0.92})` }} />
+        </div>
+        <p className="num mt-4 text-xs text-dust">{shortAddr(mint, 6)}</p>
+      </div>
     </div>
   );
 }
 
-export default function TokenReportView({
-  mint,
-  initialReport,
-}: {
-  mint: string;
-  initialReport: TokenReport | null;
-}) {
+export default function TokenReportView({ mint, initialReport }: { mint: string; initialReport: TokenReport | null }) {
   const [report, setReport] = useState<TokenReport | null>(initialReport);
   const [loading, setLoading] = useState(!initialReport);
   const [refreshing, setRefreshing] = useState(false);
@@ -143,9 +166,7 @@ export default function TokenReportView({
           setReport(payload);
         }
       } catch {
-        if (!cancelled) {
-          setError({ message: "Network error while loading this token.", code: "NETWORK" });
-        }
+        if (!cancelled) setError({ message: "Network error while loading this token.", code: "NETWORK" });
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -157,9 +178,7 @@ export default function TokenReportView({
 
   useEffect(() => {
     if (!loading) return;
-    const t = setInterval(() => {
-      setStepIdx((i) => (i + 1) % LOADING_STEPS.length);
-    }, 1500);
+    const t = setInterval(() => setStepIdx((i) => Math.min(LOADING_STEPS.length - 1, i + 1)), 1500);
     return () => clearInterval(t);
   }, [loading]);
 
@@ -170,55 +189,24 @@ export default function TokenReportView({
     setTimeout(() => setCopied(false), 1800);
   }
 
-  if (loading && !report) {
-    return (
-      <div className="space-y-6">
-        <SearchBar initialValue={mint} compact />
-        <div className="card flex flex-col items-center justify-center px-6 py-14 text-center">
-          <WumpMascot size={82} />
-          <h1 className="display mt-4 text-2xl text-fg">Checking callers &amp; hold odds...</h1>
-          <p className="mt-2 max-w-md text-sm text-mute">{LOADING_STEPS[stepIdx]}</p>
-          <div className="mt-5 h-2 w-64 overflow-hidden rounded-full bg-panel2">
-            <div
-              className="h-full rounded-full bg-lime transition-all duration-700"
-              style={{ width: `${((stepIdx + 1) / LOADING_STEPS.length) * 92}%` }}
-            />
-          </div>
-          <p className="num mt-3 text-xs text-mute/80">{shortAddr(mint, 6)}</p>
-        </div>
-      </div>
-    );
-  }
+  if (loading && !report) return <Loading mint={mint} step={stepIdx} />;
 
   if (error && !report) {
     return (
-      <div className="space-y-6">
+      <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
         <SearchBar initialValue={mint} compact />
-        <div className="card mx-auto max-w-xl p-8 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-pink/15 text-xl text-pink">
-            !
-          </div>
-          <h1 className="display text-2xl text-fg">
-            {error.code === "RATE_LIMITED"
-              ? "Slow down, speedster"
-              : error.code === "INVALID_MINT"
-                ? "That doesn't look like a Solana mint"
-                : "Couldn't load this token"}
+        <div className="panel mx-auto max-w-xl p-8 text-center">
+          <div className="label text-molten">error · {error.code ?? "unknown"}</div>
+          <h1 className="display mt-3 text-4xl">
+            {error.code === "RATE_LIMITED" ? "Slow down, speedster" : error.code === "INVALID_MINT" ? "That's not a Solana mint" : "Couldn't load this token"}
           </h1>
-          <p className="mt-2 text-sm text-mute">{error.message}</p>
-          <div className="mt-5 flex flex-wrap justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => refreshReport()}
-              className="cursor-pointer rounded-xl bg-lime px-4 py-2 text-sm font-bold text-bg hover:brightness-110"
-            >
-              Try again
+          <p className="mt-3 text-sm text-dust">{error.message}</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <button type="button" onClick={() => refreshReport()} className="btn btn-volt px-4 py-2.5 text-xs">
+              Try again <span className="arr">→</span>
             </button>
-            <Link
-              href="/"
-              className="rounded-xl border border-line bg-panel2 px-4 py-2 text-sm font-semibold text-fg hover:border-lime/50"
-            >
-              Back to samples
+            <Link href="/" className="btn btn-ghost px-4 py-2.5 text-xs">
+              Back home
             </Link>
           </div>
         </div>
@@ -231,48 +219,41 @@ export default function TokenReportView({
   const { token, kols, crowd } = report;
   const nowSec = Math.floor(Date.parse(report.computedAt) / 1000);
   const focus = kols.signals.find((k) => k.channel === focusChannel) ?? kols.headline;
-  const shareUrl =
-    typeof window !== "undefined" ? window.location.href : `https://wump.vercel.app/t/${mint}`;
+  const shareUrl = typeof window !== "undefined" ? window.location.href : `https://wump.vercel.app/t/${mint}`;
   const tweetText = `$${token.symbol} on wump:\n${report.verdict}\n\nData by @coingecko API`;
   const xIntentUrl = `https://x.com/intent/tweet?text=${encodeURIComponent(tweetText)}&url=${encodeURIComponent(shareUrl)}`;
-  const h = kols.headline;
+  const h = focus;
+  const elapsed = (k: KolCallSignal) => Math.max(0, (nowSec - k.shillTsSec) / 60);
+  const stats: [string, string][] = [
+    ["Price", fmtPrice(token.priceUsd)],
+    ["Market cap", fmtUsd(token.marketCapUsd)],
+    ["Liquidity", fmtUsd(token.liquidityUsd)],
+    ["24h volume", fmtUsd(token.volume24hUsd)],
+    ["Top pool", fmtDex(token.poolDex)],
+  ];
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto max-w-7xl space-y-4 px-4 py-6 sm:px-6 sm:py-8">
       <SearchBar initialValue={mint} compact />
 
-      {error && (
-        <div className="rounded-xl border border-pink/40 bg-pink/10 px-4 py-2.5 text-xs text-pink">
-          Refresh notice: {error.message}
-        </div>
-      )}
-      {report.meta.degradedReason && (
-        <div className="rounded-xl border border-gold/40 bg-gold/10 px-4 py-2.5 text-xs text-gold">
-          {report.meta.degradedReason}
-        </div>
-      )}
+      {error && <div className="border border-molten/50 bg-molten/10 px-4 py-2.5 font-mono text-xs text-molten">Refresh notice: {error.message}</div>}
+      {report.meta.degradedReason && <div className="border border-amber/50 bg-amber/10 px-4 py-2.5 font-mono text-xs text-amber">{report.meta.degradedReason}</div>}
 
-      {/* Token header + CoinGecko market stats */}
-      <section className="card p-4 sm:p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-center gap-3">
-            <TokenLogo image={token.image} mint={mint} symbol={token.symbol} size={48} />
+      {/* ── token header + live CoinGecko market readout ── */}
+      <section {...rise(0)}>
+        <div className="panel overflow-hidden">
+        <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-end sm:justify-between sm:p-6">
+          <div className="flex min-w-0 items-center gap-4">
+            <TokenLogo image={token.image} mint={mint} symbol={token.symbol} size={56} ringClass="ring-rule" />
             <div className="min-w-0">
-              <div className="flex flex-wrap items-baseline gap-2">
-                <h1 className="display truncate text-2xl text-fg sm:text-3xl">${token.symbol}</h1>
-                <span className="truncate text-sm text-mute">{token.name}</span>
-              </div>
-              <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-mute">
-                <a href={`https://solscan.io/token/${mint}`} target="_blank" rel="noreferrer" className="num hover:text-lime">
+              <div className="label truncate">{token.name}</div>
+              <h1 className="display truncate text-5xl sm:text-6xl">${token.symbol.replace(/^\$+/, "")}</h1>
+              <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-dust">
+                <a href={`https://solscan.io/token/${mint}`} target="_blank" rel="noreferrer" className="link-u hover:text-bone">
                   {shortAddr(mint, 6)} ↗
                 </a>
                 {token.poolAddress && (
-                  <a
-                    href={`https://www.geckoterminal.com/solana/pools/${token.poolAddress}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="hover:text-lime"
-                  >
+                  <a href={`https://www.geckoterminal.com/solana/pools/${token.poolAddress}`} target="_blank" rel="noreferrer" className="link-u hover:text-bone">
                     Pool on GeckoTerminal ↗
                   </a>
                 )}
@@ -280,152 +261,173 @@ export default function TokenReportView({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <a
-              href={xIntentUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-fg px-3.5 py-2 text-xs font-extrabold text-bg transition hover:bg-lime"
-            >
-              Share on X
+            <a href={xIntentUrl} target="_blank" rel="noreferrer" className="btn btn-volt px-3.5 py-2 text-[11px]" data-cursor="share">
+              Share on X <span className="arr">↗</span>
             </a>
-            <button
-              type="button"
-              onClick={copyLink}
-              className="cursor-pointer rounded-xl border border-line bg-panel2 px-3 py-2 text-xs font-semibold text-fg transition hover:border-lime/50"
-            >
+            <button type="button" onClick={copyLink} className="btn btn-ghost px-3 py-2 text-[11px]">
               {copied ? "Copied!" : "Copy link"}
             </button>
-            <button
-              type="button"
-              onClick={() => refreshReport()}
-              disabled={refreshing}
-              className="cursor-pointer rounded-xl border border-line bg-navy px-3 py-2 text-xs font-semibold text-mute transition hover:border-lime/50 hover:text-fg disabled:opacity-50"
-            >
-              {refreshing ? "Refreshing..." : "Refresh"}
+            <button type="button" onClick={() => refreshReport()} disabled={refreshing} className="btn btn-ghost px-3 py-2 text-[11px] text-dust">
+              {refreshing ? "Refreshing…" : "Refresh"}
             </button>
           </div>
         </div>
-
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
-          <div className="rounded-xl border border-line/70 bg-bg/50 px-3 py-2">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-mute">Price</div>
-            <div className="num mt-0.5 text-sm font-bold text-fg">{fmtPrice(token.priceUsd)}</div>
-          </div>
-          <div className="rounded-xl border border-line/70 bg-bg/50 px-3 py-2">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-mute">Market cap</div>
-            <div className="num mt-0.5 text-sm font-bold text-fg">{fmtUsd(token.marketCapUsd)}</div>
-          </div>
-          <div className="rounded-xl border border-line/70 bg-bg/50 px-3 py-2">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-mute">Liquidity</div>
-            <div className="num mt-0.5 text-sm font-bold text-fg">{fmtUsd(token.liquidityUsd)}</div>
-          </div>
-          <div className="rounded-xl border border-line/70 bg-bg/50 px-3 py-2">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-mute">24h volume</div>
-            <div className="num mt-0.5 text-sm font-bold text-fg">{fmtUsd(token.volume24hUsd)}</div>
-          </div>
-          <div className="col-span-2 rounded-xl border border-line/70 bg-bg/50 px-3 py-2 sm:col-span-1">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-mute">Top pool / DEX</div>
-            <div className="mt-0.5 truncate text-sm font-bold text-fg">{fmtDex(token.poolDex)}</div>
-          </div>
-        </div>
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-mute">
-          <span>Live market stats &amp; pool liquidity</span>
+        <dl className="grid grid-cols-2 border-t border-rule sm:grid-cols-5">
+          {stats.map(([k, v], i) => (
+            <div key={k} className={`border-rule px-5 py-3 ${i % 2 === 1 ? "border-l" : ""} ${i >= 2 ? "border-t sm:border-t-0" : ""} sm:border-l sm:first:border-l-0 ${i === 4 ? "col-span-2 sm:col-span-1" : ""}`}>
+              <dt className="label text-[10px]">{k}</dt>
+              <dd className="num mt-1 truncate text-sm font-semibold text-bone sm:text-base">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rule px-5 py-2.5">
+          <span className="label text-[10px]">Live market stats &amp; pool liquidity</span>
           <CgBadge />
+        </div>
         </div>
       </section>
 
-      {/* HERO: caller timing (K3) + hold odds (C2) */}
+      {/* ── K3 caller dial + C2 hold gauge ── */}
       <div className="grid gap-4 lg:grid-cols-3">
-        <section className="card p-4 sm:p-5 lg:col-span-2">
-          <h2 className="display text-xl text-fg sm:text-2xl">When do callers usually dump?</h2>
+        <section {...rise(1)} className="fade-up panel p-5 sm:p-6 lg:col-span-2" aria-labelledby="k3-h">
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="k3-h" className="display text-3xl">
+              When do callers <span className="serif text-molten">dump?</span>
+            </h2>
+            <span className="label">K3</span>
+          </div>
           {h ? (
-            <div className="mt-3 flex items-start gap-3">
-              <TokenLogo image={h.avatarUrl} mint={h.channel} symbol={h.displayName.slice(0, 2)} size={44} ringClass="ring-cyan/50" />
+            <div className="mt-2 grid items-center gap-4 md:grid-cols-[1fr_1.05fr]">
+              <CallerDial key={h.channel} k={h} nowSec={nowSec} />
               <div className="min-w-0">
-                <div className="text-sm text-mute">
-                  <span className="font-bold text-fg">{h.displayName}</span> called it {ago(h.shillTs)}
+                <div className="flex items-center gap-3">
+                  <TokenLogo image={h.avatarUrl} mint={h.channel} symbol={h.displayName.slice(0, 2)} size={40} ringClass="ring-tide/50" />
+                  <div className="min-w-0 text-sm text-dust">
+                    <div className="truncate font-semibold text-bone">{h.displayName}</div>
+                    called it {ago(h.shillTs)}
+                  </div>
                 </div>
-                <p className="mt-1 text-lg font-extrabold leading-snug text-fg sm:text-2xl">
+                <p className="mt-4 text-xl font-semibold leading-snug text-bone sm:text-2xl">
                   {h.source === "kol" ? "Their past calls usually peaked " : "Tracked calls usually peak "}
-                  <span className="text-cyan">{fmtWindow(h.windowStartMin, h.windowEndMin)}</span> after posting
+                  <span className="num whitespace-nowrap text-tide">{fmtWindow(h.windowStartMin, h.windowEndMin)}</span> after posting.
                 </p>
-                <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                <div className="mt-4 flex flex-wrap items-center gap-2">
                   <span
-                    className={`rounded-full px-2 py-0.5 font-bold ${
-                      h.windowStatus === "active" ? "bg-pink/20 text-pink" : h.windowStatus === "upcoming" ? "bg-cyan/20 text-cyan" : "bg-panel2 text-mute"
+                    className={`border px-2 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.06em] ${
+                      h.windowStatus === "active" ? "border-molten bg-molten text-ink" : h.windowStatus === "upcoming" ? "border-tide/60 text-tide" : "border-rule text-dust"
                     }`}
                   >
                     {windowStatusText(h, nowSec)}
                   </span>
-                  {h.highConfidence ? <HcBadge text="High-confidence window" href="/track" /> : null}
-                  <span className="text-mute">
-                    {h.source === "kol" ? `from ${h.nHistory} past calls` : `only ${h.nHistory} past calls from this caller, so all-caller window`}
-                  </span>
+                  {h.highConfidence ? <HcBadge text="High-confidence window" /> : null}
                 </div>
+                <p className="mt-3 text-xs text-dust">
+                  {h.source === "kol" ? `From ${h.nHistory} past calls by this caller.` : `Only ${h.nHistory} past calls from this caller, so this is the all-caller window.`}
+                </p>
               </div>
             </div>
           ) : (
-            <div className="mt-3">
-              <p className="text-lg font-bold text-fg">No tracked caller posted this token.</p>
-              {kols.pooledWindow && (
-                <p className="mt-1 text-sm text-mute">
-                  For reference, half of all {kols.pooledCalls.toLocaleString("en-US")} tracked calls peaked{" "}
-                  {fmtWindow(kols.pooledWindow.startMin, kols.pooledWindow.endMin)} after posting.
-                </p>
-              )}
+            <div className="mt-2 grid items-center gap-4 md:grid-cols-[1fr_1.05fr]">
+              {kols.pooledWindow ? (
+                <DumpDial
+                  mode="token"
+                  hand={false}
+                  window={kols.pooledWindow}
+                  ariaLabel={`Reference dial: half of all tracked calls peaked ${fmtWindow(kols.pooledWindow.startMin, kols.pooledWindow.endMin)} after posting`}
+                  className="mx-auto max-w-[380px] opacity-70"
+                />
+              ) : null}
+              <div>
+                <p className="text-xl font-semibold text-bone">No tracked caller posted this token.</p>
+                {kols.pooledWindow && (
+                  <p className="mt-2 text-sm text-dust">
+                    For reference, half of all {kols.pooledCalls.toLocaleString("en-US")} tracked calls peaked{" "}
+                    <span className="num text-tide">{fmtWindow(kols.pooledWindow.startMin, kols.pooledWindow.endMin)}</span> after posting.
+                  </p>
+                )}
+              </div>
             </div>
           )}
-          <Link href="/accuracy#kol" className="mt-3 inline-block text-[11px] font-semibold text-mute underline decoration-line underline-offset-2 hover:text-lime">
+          <Link href="/accuracy#kol" className="label link-u mt-4 inline-block normal-case tracking-normal text-dust hover:text-volt">
             Tested: caller windows caught the 24 h peak 57% vs 45% for a generic window →
           </Link>
         </section>
-        <HoldCard crowd={crowd} />
+        <div {...rise(2)} className="fade-up flex">
+          <HoldCard crowd={crowd} />
+        </div>
       </div>
 
-      {/* One-line verdict */}
-      <div className="rounded-2xl border border-lime/35 bg-gradient-to-r from-lime/10 via-panel2/80 to-cyan/10 px-4 py-3">
-        <p className="text-sm font-extrabold leading-snug text-fg sm:text-base">{report.verdict}</p>
-        <p className="mt-1 text-[11px] text-mute">Past patterns, not financial advice.</p>
+      {/* ── verdict ── */}
+      <div {...rise(3)} className="fade-up relative overflow-hidden border border-rule bg-ink-2 px-5 py-4">
+        <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-molten" />
+        <div className="label text-molten">verdict</div>
+        <p className="mt-1 text-base font-semibold leading-snug text-bone sm:text-lg">{report.verdict}</p>
+        <p className="mt-1 text-[11px] text-dust">Past patterns, not financial advice.</p>
       </div>
 
-      <TokenChart report={report} focus={focus} />
+      <div {...rise(4)}>
+        <TokenChart report={report} focus={focus} />
+      </div>
 
-      {/* All callers */}
+      {/* ── all callers ── */}
       {kols.signals.length > 0 && (
-        <section className="card p-4 sm:p-5">
+        <section className="panel p-5 sm:p-6" aria-labelledby="callers-h">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-fg">Callers on this token ({kols.uniqueKolsAllTime})</h2>
-            <span className="text-[11px] text-mute">
-              {kols.recent7dCalls} calls in 7d · {kols.totalCallsAllTime} all-time · tap to show on chart
+            <h2 id="callers-h" className="display text-2xl">
+              Callers on this token <span className="num text-xl text-dust">({kols.uniqueKolsAllTime})</span>
+            </h2>
+            <span className="label normal-case tracking-normal">
+              {kols.recent7dCalls} calls in 7d · {kols.totalCallsAllTime} all-time · tap to put on the dial
             </span>
           </div>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            {kols.signals.map((k) => {
+          <div className="mt-2 flex items-center gap-4 font-mono text-[10px] uppercase tracking-[0.08em] text-dust">
+            <span className="flex items-center gap-1.5">
+              <span className="inline-block h-2 w-4 bg-tide/70" /> window (0 → 24 h, log)
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="inline-block h-3 w-[2px] bg-molten" /> now
+            </span>
+          </div>
+          <div className="mt-4 grid gap-2 sm:grid-cols-2">
+            {kols.signals.map((k, i) => {
               const active = focus?.channel === k.channel;
               return (
-                <button
+                <m.button
                   type="button"
                   key={k.channel}
                   onClick={() => setFocusChannel(k.channel)}
-                  className={`flex cursor-pointer items-center gap-3 rounded-xl border p-2.5 text-left transition ${
-                    active ? "border-cyan/60 bg-cyan/10" : "border-line/80 bg-bg/50 hover:border-cyan/40"
+                  aria-pressed={active}
+                  initial={{ opacity: 0, y: 14 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.55, delay: Math.min(i, 8) * 0.05, ease: EASE }}
+                  whileTap={{ scale: 0.985 }}
+                  className={`flex cursor-pointer flex-col gap-2.5 border p-3 text-left transition-colors ${
+                    active ? "border-tide bg-tide/[0.06]" : "border-rule bg-ink hover:border-bone/40"
                   }`}
                 >
-                  <TokenLogo image={k.avatarUrl} mint={k.channel} symbol={k.displayName.slice(0, 2)} size={34} ringClass="ring-cyan/40" />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-sm font-bold text-fg">{k.displayName}</span>
-                      <span className="num shrink-0 text-sm font-bold text-cyan">{fmtWindow(k.windowStartMin, k.windowEndMin)}</span>
-                    </div>
-                    <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-mute">
-                      <span className="truncate">
-                        called {ago(k.shillTs)}
-                        {k.highConfidence ? <span className="ml-1 font-bold text-gold" title="High-confidence window">★ HC</span> : null}
-                      </span>
-                      <span className="shrink-0">{k.source === "kol" ? `${k.nHistory} past calls` : "all-caller window"}</span>
+                  <div className="flex w-full items-center gap-3">
+                    <TokenLogo image={k.avatarUrl} mint={k.channel} symbol={k.displayName.slice(0, 2)} size={32} ringClass="ring-rule" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-sm font-semibold text-bone">{k.displayName}</span>
+                        <span className="num shrink-0 text-sm font-semibold text-tide">{fmtWindow(k.windowStartMin, k.windowEndMin)}</span>
+                      </div>
+                      <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-dust">
+                        <span className="truncate">
+                          called {ago(k.shillTs)}
+                          {k.highConfidence ? (
+                            <span className="ml-1.5 font-mono font-bold text-amber" title="High-confidence window">
+                              ★ HC
+                            </span>
+                          ) : null}
+                        </span>
+                        <span className="shrink-0">{k.source === "kol" ? `${k.nHistory} past calls` : "all-caller window"}</span>
+                      </div>
                     </div>
                   </div>
-                </button>
+                  <WindowStrip startMin={k.windowStartMin} endMin={k.windowEndMin} elapsedMin={elapsed(k)} active={active} delay={Math.min(i, 8) * 0.05} />
+                </m.button>
               );
             })}
           </div>

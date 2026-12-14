@@ -1,26 +1,37 @@
 import Link from "next/link";
 import CgBadge from "./CgBadge";
+import DialMark from "./DialMark";
 
 export default function Footer() {
   return (
-    <footer className="border-t border-line/70 bg-navy/60">
-      <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-3 px-4 py-5 text-xs text-mute sm:flex-row sm:items-center sm:px-6">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span className="display text-base text-lime">wump</span>
-          <span>Free for everyone · Tested past patterns, not financial advice</span>
+    <footer className="relative overflow-hidden border-t border-rule">
+      <div className="mx-auto max-w-7xl px-4 pb-8 pt-10 sm:px-6">
+        <div className="flex flex-col justify-between gap-8 sm:flex-row sm:items-end">
+          <div>
+            <div className="flex items-center gap-3">
+              <DialMark size={34} spin={false} />
+              <span className="display text-5xl text-bone sm:text-6xl">wump</span>
+            </div>
+            <p className="mt-3 max-w-sm text-sm text-dust">
+              Free for everyone. Tested past patterns, <span className="serif text-bone">not</span> financial advice.
+            </p>
+          </div>
+          <div className="flex flex-col items-start gap-3 sm:items-end">
+            <nav aria-label="Footer" className="flex flex-wrap gap-x-5 gap-y-2 font-mono text-xs uppercase tracking-[0.1em] text-dust">
+              <Link href="/track" className="link-u hover:text-bone">
+                Track record
+              </Link>
+              <Link href="/accuracy" className="link-u hover:text-bone">
+                Accuracy
+              </Link>
+              <Link href="/docs" className="link-u hover:text-bone">
+                Docs &amp; MCP
+              </Link>
+            </nav>
+            <CgBadge />
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-4">
-          <Link href="/track" className="hover:text-fg">
-            Track record
-          </Link>
-          <Link href="/accuracy" className="hover:text-fg">
-            Accuracy
-          </Link>
-          <Link href="/docs" className="hover:text-fg">
-            Docs & MCP
-          </Link>
-          <CgBadge />
-        </div>
+        <div className="ticks mt-8 opacity-60" />
       </div>
     </footer>
   );

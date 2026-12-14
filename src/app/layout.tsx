@@ -1,12 +1,19 @@
-import type { Metadata } from "next";
-import { JetBrains_Mono, Lilita_One, Plus_Jakarta_Sans } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Big_Shoulders, Bricolage_Grotesque, Instrument_Serif, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import NavHeader from "@/components/NavHeader";
 import Footer from "@/components/Footer";
+import MotionShell from "@/components/motion/MotionShell";
 
-const lilita = Lilita_One({ subsets: ["latin"], weight: "400", variable: "--font-lilita" });
-const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], variable: "--font-jakarta" });
-const jbmono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-jbmono" });
+const shoulders = Big_Shoulders({ subsets: ["latin"], weight: "variable", axes: ["opsz"], variable: "--font-shoulders", display: "swap", adjustFontFallback: false, fallback: ["Arial Narrow", "system-ui", "sans-serif"] });
+const bricolage = Bricolage_Grotesque({ subsets: ["latin"], weight: "variable", variable: "--font-bricolage", display: "swap" });
+const iserif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["italic"], variable: "--font-iserif", display: "swap", preload: false });
+const jbmono = JetBrains_Mono({ subsets: ["latin"], weight: "variable", variable: "--font-jbmono", display: "swap" });
+
+export const viewport: Viewport = {
+  themeColor: "#0b0a09",
+  colorScheme: "dark",
+};
 
 export const metadata: Metadata = {
   title: "wump — know when callers dump",
@@ -28,13 +35,18 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${lilita.variable} ${jakarta.variable} ${jbmono.variable}`}>
-      <body className="flex min-h-screen flex-col text-fg antialiased">
-        <NavHeader />
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 pt-6 sm:px-6">
-          {children}
-        </main>
-        <Footer />
+    <html lang="en" className={`${shoulders.variable} ${bricolage.variable} ${iserif.variable} ${jbmono.variable}`}>
+      <body className="flex min-h-screen flex-col text-bone antialiased">
+        <a href="#main" className="sr-only z-[80] bg-volt px-3 py-2 font-mono text-xs text-ink focus:not-sr-only focus:fixed focus:left-3 focus:top-3">
+          Skip to content
+        </a>
+        <MotionShell>
+          <NavHeader />
+          <main id="main" className="w-full flex-1">
+            {children}
+          </main>
+          <Footer />
+        </MotionShell>
       </body>
     </html>
   );

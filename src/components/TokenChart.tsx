@@ -45,17 +45,21 @@ export default function TokenChart({
       autoSize: true,
       layout: {
         background: { type: ColorType.Solid, color: "transparent" },
-        textColor: "#8e9cc7",
+        textColor: "#a59d90",
         fontFamily: "var(--font-jbmono), ui-monospace, monospace",
         attributionLogo: false,
       },
       grid: {
-        vertLines: { color: "rgba(35, 51, 98, 0.45)" },
-        horzLines: { color: "rgba(35, 51, 98, 0.45)" },
+        vertLines: { color: "rgba(239, 232, 218, 0.05)" },
+        horzLines: { color: "rgba(239, 232, 218, 0.05)" },
       },
-      crosshair: { mode: CrosshairMode.Normal },
-      rightPriceScale: { borderColor: "#233362", scaleMargins: { top: 0.1, bottom: 0.18 } },
-      timeScale: { borderColor: "#233362", timeVisible: true, secondsVisible: false },
+      crosshair: {
+        mode: CrosshairMode.Normal,
+        vertLine: { color: "rgba(255, 90, 31, 0.6)", labelBackgroundColor: "#ff5a1f" },
+        horzLine: { color: "rgba(239, 232, 218, 0.35)", labelBackgroundColor: "#2c2824" },
+      },
+      rightPriceScale: { borderColor: "#2c2824", scaleMargins: { top: 0.1, bottom: 0.18 } },
+      timeScale: { borderColor: "#2c2824", timeVisible: true, secondsVisible: false },
       localization: { priceFormatter: fmtAxisPrice },
     });
 
@@ -64,23 +68,23 @@ export default function TokenChart({
       priceScaleId: "band",
       lastValueVisible: false,
       priceLineVisible: false,
-      color: "rgba(56, 189, 248, 0.16)",
+      color: "rgba(111, 231, 224, 0.16)",
     });
     chart.priceScale("band").applyOptions({ scaleMargins: { top: 0, bottom: 0 }, visible: false });
 
     const candles = chart.addSeries(CandlestickSeries, {
-      upColor: "#b8f53a",
-      downColor: "#ff3d9a",
+      upColor: "#d4ff3a",
+      downColor: "#ff5a1f",
       borderVisible: false,
-      wickUpColor: "#b8f53a",
-      wickDownColor: "#ff3d9a",
+      wickUpColor: "#d4ff3a",
+      wickDownColor: "#ff5a1f",
       priceFormat: { type: "custom", formatter: fmtAxisPrice, minMove: 1e-12 },
     });
 
     const vol = chart.addSeries(HistogramSeries, {
       priceScaleId: "vol",
       priceFormat: { type: "volume" },
-      color: "#233362",
+      color: "#2c2824",
       lastValueVisible: false,
       priceLineVisible: false,
     });
@@ -109,7 +113,7 @@ export default function TokenChart({
       clean.map((c) => ({
         time: c[0] as UTCTimestamp,
         value: c[5],
-        color: c[4] >= c[1] ? "rgba(184, 245, 58, 0.22)" : "rgba(255, 61, 154, 0.22)",
+        color: c[4] >= c[1] ? "rgba(212, 255, 58, 0.2)" : "rgba(255, 90, 31, 0.22)",
       })),
     );
 
@@ -146,7 +150,7 @@ export default function TokenChart({
       markers.push({
         time: snap(k.shillTsSec),
         position: "belowBar",
-        color: isFocus ? "#38bdf8" : "#8e9cc7",
+        color: isFocus ? "#6fe7e0" : "#a59d90",
         shape: "arrowUp",
         text: isFocus ? `call: ${k.displayName.slice(0, 16)}` : "",
       });
@@ -164,12 +168,14 @@ export default function TokenChart({
     (focus.windowEndSec < bars[0][0] || focus.windowStartSec - bars[bars.length - 1][0] > 86400 * 2);
 
   return (
-    <section className="card overflow-hidden p-4 sm:p-5">
+    <section className="panel overflow-hidden p-5 sm:p-6" aria-labelledby="chart-h">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-fg">Price &amp; caller window</h2>
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 id="chart-h" className="display text-2xl">
+            Price &amp; caller <span className="serif text-tide">window</span>
+          </h2>
           {bars.length > 0 && (
-            <span className="num rounded-full border border-line bg-panel2 px-2.5 py-0.5 text-[11px] text-mute">
+            <span className="num border border-rule px-2 py-0.5 text-[11px] text-dust">
               {report.candles.aggregate}
               {report.candles.timeframe === "minute" ? "m" : report.candles.timeframe === "hour" ? "h" : "d"} candles
             </span>
@@ -180,11 +186,17 @@ export default function TokenChart({
 
       {bars.length > 0 ? (
         <>
-          <div ref={boxRef} className="h-[300px] w-full sm:h-[380px]" />
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-mute">
+          <div className="relative h-[300px] w-full overflow-hidden sm:h-[400px]">
+            <div ref={boxRef} className="h-full w-full" />
+            {/* reveal wipe: an ink shutter with a molten scan edge slides off the chart (transform only) */}
+            <div aria-hidden="true" className="chart-wipe pointer-events-none absolute inset-0 bg-ink-2">
+              <span className="absolute inset-y-0 left-0 w-[2px] bg-molten" />
+            </div>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 font-mono text-[11px] text-dust">
             {focus ? (
               <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-3 w-4 rounded-sm bg-cyan/25" />
+                <span className="inline-block h-3 w-4 bg-tide/30" />
                 {focus.displayName}: past calls usually peaked {fmtWindow(focus.windowStartMin, focus.windowEndMin)} after posting
                 {outOfRange ? " (outside the chart range)" : ""}
               </span>
@@ -192,14 +204,12 @@ export default function TokenChart({
               <span>No tracked caller posted this token.</span>
             )}
             <span className="inline-flex items-center gap-1.5">
-              <span className="text-cyan">▲</span> call
+              <span className="text-tide">▲</span> call
             </span>
           </div>
         </>
       ) : (
-        <div className="rounded-xl border border-line/70 bg-bg/60 p-4 text-sm text-mute">
-          No price candles for this pool yet.
-        </div>
+        <div className="border border-rule bg-ink p-4 text-sm text-dust">No price candles for this pool yet.</div>
       )}
     </section>
   );

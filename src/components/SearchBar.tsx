@@ -51,12 +51,15 @@ export default function SearchBar({
   }
 
   return (
-    <form onSubmit={onSubmit} className="w-full">
+    <form onSubmit={onSubmit} className="w-full" role="search">
       <div
-        className={`flex items-center gap-2 rounded-2xl border border-line bg-navy/90 shadow-lg shadow-black/30 ring-1 ring-white/5 transition focus-within:border-lime/70 focus-within:ring-lime/30 ${
-          compact ? "p-1.5" : "p-2 sm:p-2.5"
+        className={`group relative flex items-stretch border border-rule bg-ink-2 transition-colors focus-within:border-bone/60 ${
+          compact ? "rounded-[2px]" : "rounded-[3px]"
         }`}
       >
+        <span aria-hidden="true" className={`label hidden shrink-0 items-center border-r border-rule px-3 text-molten sm:flex ${compact ? "text-[10px]" : ""}`}>
+          {compact ? "mint" : "paste"}
+        </span>
         <input
           type="text"
           value={query}
@@ -64,26 +67,37 @@ export default function SearchBar({
             setQuery(e.target.value);
             if (error) setError(null);
           }}
-          placeholder="Paste Solana mint, pump.fun, DexScreener, or GMGN link..."
+          placeholder={compact ? "Another token: mint or link…" : "Solana mint, pump.fun, DexScreener or GMGN link…"}
           aria-label="Solana token mint or URL"
           spellCheck={false}
           autoComplete="off"
-          className={`num min-w-0 flex-1 bg-transparent px-3 text-fg placeholder:font-sans placeholder:text-mute/75 focus:outline-none ${
-            compact ? "py-1.5 text-sm" : "py-2.5 text-sm sm:text-base"
+          className={`num min-w-0 flex-1 bg-transparent px-3 text-bone placeholder:font-sans placeholder:text-dust/80 focus:outline-none ${
+            compact ? "py-2.5 text-sm" : "py-4 text-[15px] sm:py-5 sm:text-base"
           }`}
         />
         <button
           type="submit"
           disabled={busy || !query.trim()}
-          className={`shrink-0 cursor-pointer rounded-xl bg-lime font-extrabold text-bg transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 ${
-            compact ? "px-4 py-2 text-xs sm:text-sm" : "px-5 py-2.5 text-sm sm:px-6 sm:text-base"
-          }`}
+          data-cursor="check"
+          className={`btn btn-volt shrink-0 ${compact ? "px-4 text-[11px]" : "px-5 text-xs sm:px-7 sm:text-sm"}`}
         >
-          {busy ? "Loading..." : "Check"}
+          {busy ? "Reading…" : "Check"}
+          <span className="arr" aria-hidden="true">
+            →
+          </span>
         </button>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 -bottom-px h-[2px] origin-left scale-x-0 bg-molten transition-transform duration-500 ease-[cubic-bezier(.16,1,.3,1)] group-focus-within:scale-x-100"
+        />
+        {busy ? (
+          <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 -bottom-px h-[2px] overflow-hidden">
+            <span className="scan-bar block h-full w-1/3 bg-volt" />
+          </span>
+        ) : null}
       </div>
       {error && (
-        <p className="mt-2 text-left text-xs font-medium text-pink" role="alert">
+        <p className="mt-2 text-left font-mono text-xs font-medium text-molten" role="alert">
           {error}
         </p>
       )}
