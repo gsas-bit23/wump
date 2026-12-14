@@ -6,6 +6,7 @@ import SearchBar from "./SearchBar";
 import TokenChart from "./TokenChart";
 import { TokenLogo } from "./TokenLogo";
 import { SITE_URL } from "@/lib/site";
+import { useNow } from "./motion/useNow";
 import CgBadge from "./CgBadge";
 import DialMark from "./DialMark";
 import DumpDial from "./dial/DumpDial";
@@ -28,7 +29,7 @@ const EASE = [0.16, 1, 0.3, 1] as const;
 /** CSS entrance (paints before hydration, so no LCP delay for SSR'd reports). */
 const rise = (i: number) => ({ className: "fade-up", style: { ["--d" as string]: `${60 * i}ms` } });
 
-function CallerDial({ k, nowSec }: { k: KolCallSignal; nowSec: number }) {
+function CallerDial({ k, nowSec, nowMs }: { k: KolCallSignal; nowSec: number; nowMs: number }) {
   const win = useMemo(() => ({ startMin: k.windowStartMin, endMin: k.windowEndMin }), [k.windowStartMin, k.windowEndMin]);
   return (
     <DumpDial
@@ -36,7 +37,7 @@ function CallerDial({ k, nowSec }: { k: KolCallSignal; nowSec: number }) {
       window={win}
       elapsedMin={Math.max(0, (nowSec - k.shillTsSec) / 60)}
       statusText={DIAL_STATUS}
-      ariaLabel={`Dump Dial for ${k.displayName}: window ${fmtWindow(k.windowStartMin, k.windowEndMin)} after the call; called ${ago(k.shillTs)}`}
+      ariaLabel={`Dump Dial for ${k.displayName}: window ${fmtWindow(k.windowStartMin, k.windowEndMin)} after the call; called ${ago(k.shillTs, nowMs)}`}
       className="mx-auto max-w-[380px]"
     />
   );
@@ -47,13 +48,13 @@ function fmtDex(dex: string | null): string {
   return dex.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function windowStatusText(k: KolCallSignal, nowSec: number): string {
+function windowStatusText(k: KolCallSignal, nowSec: number, nowMs: number): string {
   if (k.windowStatus === "active") return "inside the window now";
   if (k.windowStatus === "upcoming") return `window opens in ${fmtShortDur((k.windowStartSec - nowSec) / 60)}`;
-  return `window closed ${ago(k.windowEndSec * 1000)}`;
+  return `window closed ${ago(k.windowEndSec * 1000, nowMs)}`;
 }
 
-function HoldCard({ crowd }: { crowd: CrowdHold }) {
+function HoldCard({ crowd, nowMs }: { crowd: CrowdHold; nowMs: number }) {
   return (
     <section className="panel flex w-full flex-col p-5 sm:p-6" aria-labelledby="hold-h">
       <div className="flex items-center justify-between gap-2">
@@ -73,8 +74,8 @@ function HoldCard({ crowd }: { crowd: CrowdHold }) {
           ) : null}
           <p className="label mt-4 text-center normal-case tracking-normal">
             {crowd.outcomeWindowPassed
-              ? `Judged at graduation (${ago(crowd.graduatedAt)}); the 1 h outcome has already happened.`
-              : `Judged at graduation (${ago(crowd.graduatedAt)}).`}
+              ? `Judged at graduation (${ago(crowd.graduatedAt, nowMs)}); the 1 h outcome has already happened.`
+              : `Judged at graduation (${ago(crowd.graduatedAt, nowMs)}).`}
           </p>
         </>
       ) : (
@@ -131,6 +132,7 @@ export default function TokenReportView({ mint, initialReport }: { mint: string;
   const [stepIdx, setStepIdx] = useState(0);
   const [focusChannel, setFocusChannel] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const nowMs = useNow(Date.parse(report?.computedAt ?? initialReport?.computedAt ?? "2026-12-01T00:00:00Z"));
 
   const refreshReport = useCallback(async () => {
     setError(null);
@@ -220,7 +222,8 @@ export default function TokenReportView({ mint, initialReport }: { mint: string;
   const { token, kols, crowd } = report;
   const nowSec = Math.floor(Date.parse(report.computedAt) / 1000);
   const focus = kols.signals.find((k) => k.channel === focusChannel) ?? kols.headline;
-  const shareUrl = typeof window !== "undefined" ? window.location.href : `${SITE_URL}/t/${mint}`;
+  // same value on server and client (no hydration mismatch); always the public URL, never a preview/localhost one
+  const shareUrl = `${SITE_URL}/t/${mint}`;
   const tweetText = `$${token.symbol} on wump:\n${report.verdict}\n\nData by @coingecko API`;
   const xIntentUrl = `https://x.com/intent/tweet?text=${encodeURIComponent(tweetText)}&url=${encodeURIComponent(shareUrl)}`;
   const h = focus;
@@ -299,13 +302,13 @@ export default function TokenReportView({ mint, initialReport }: { mint: string;
           </div>
           {h ? (
             <div className="mt-2 grid items-center gap-4 md:grid-cols-[1fr_1.05fr]">
-              <CallerDial key={h.channel} k={h} nowSec={nowSec} />
+              <CallerDial key={h.channel} k={h} nowSec={nowSec} nowMs={nowMs} />
               <div className="min-w-0">
                 <div className="flex items-center gap-3">
                   <TokenLogo image={h.avatarUrl} mint={h.channel} symbol={h.displayName.slice(0, 2)} size={40} ringClass="ring-tide/50" />
                   <div className="min-w-0 text-sm text-dust">
                     <div className="truncate font-semibold text-bone">{h.displayName}</div>
-                    called it {ago(h.shillTs)}
+                    called it {ago(h.shillTs, nowMs)}
                   </div>
                 </div>
                 <p className="mt-4 text-xl font-semibold leading-snug text-bone sm:text-2xl">
@@ -318,7 +321,7 @@ export default function TokenReportView({ mint, initialReport }: { mint: string;
                       h.windowStatus === "active" ? "border-molten bg-molten text-ink" : h.windowStatus === "upcoming" ? "border-tide/60 text-tide" : "border-rule text-dust"
                     }`}
                   >
-                    {windowStatusText(h, nowSec)}
+                    {windowStatusText(h, nowSec, nowMs)}
                   </span>
                   {h.highConfidence ? <HcBadge text="High-confidence window" /> : null}
                 </div>
@@ -354,7 +357,7 @@ export default function TokenReportView({ mint, initialReport }: { mint: string;
           </Link>
         </section>
         <div {...rise(2)} className="fade-up flex">
-          <HoldCard crowd={crowd} />
+          <HoldCard crowd={crowd} nowMs={nowMs} />
         </div>
       </div>
 
@@ -416,7 +419,7 @@ export default function TokenReportView({ mint, initialReport }: { mint: string;
                       </div>
                       <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-dust">
                         <span className="truncate">
-                          called {ago(k.shillTs)}
+                          called {ago(k.shillTs, nowMs)}
                           {k.highConfidence ? (
                             <span className="ml-1.5 font-mono font-bold text-amber" title="High-confidence window">
                               ★ HC
