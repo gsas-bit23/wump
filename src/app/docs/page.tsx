@@ -32,6 +32,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
 }
 
 const TOC: [string, string][] = [
+  ["#how-to-use", "How to use"],
   ["#k3", "Caller windows (K3)"],
   ["#c2", "Hold odds (C2)"],
   ["#forward", "Live forward test"],
@@ -73,6 +74,52 @@ export default function DocsPage() {
           <DocsToc items={TOC} />
         </aside>
         <div className="min-w-0 space-y-12">
+      <Section id="how-to-use" title="How to use">
+        <p>New here? Three steps:</p>
+        <ol className="list-decimal space-y-1.5 pl-5">
+          <li>
+            <strong className="text-bone">Paste a token.</strong> Enter a Solana mint address, or a pump.fun, DexScreener, GMGN or GeckoTerminal link.
+          </li>
+          <li>
+            <strong className="text-bone">Read the dials.</strong> The <strong className="text-bone">Dump Dial</strong> shows each tracked caller&apos;s usual
+            peak window and how long ago they posted. The <strong className="text-bone">hold-odds gauge</strong> shows LOW / MED / HIGH for a fresh pump.fun
+            graduation.
+          </li>
+          <li>
+            <strong className="text-bone">Look for the ★.</strong> A ★ marks a high-confidence call.
+          </li>
+        </ol>
+        <p>
+          <strong className="text-bone">Who it helps / when to use it</strong>
+        </p>
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li>
+            <strong className="text-bone">Before buying a shilled coin:</strong> see when that caller&apos;s pumps usually peak and how long since they posted,
+            so you know if you&apos;re late.
+          </li>
+          <li>
+            <strong className="text-bone">Already in?</strong> See whether you&apos;re before, inside or after the caller&apos;s usual peak window to plan your
+            exit.
+          </li>
+          <li>
+            <strong className="text-bone">Compare callers:</strong> see whose pumps last and who dumps fast, from real history.
+          </li>
+          <li>
+            <strong className="text-bone">Fresh pump.fun graduation:</strong> LOW / MED / HIGH hold odds; LOW is a warning sign (snipers, bundles, concentrated
+            holders).
+          </li>
+          <li>
+            <strong className="text-bone">★ = high-confidence calls,</strong> where it has been more accurate.
+          </li>
+          <li>
+            <Link href="/track" className="link-u text-bone hover:text-volt">
+              /track
+            </Link>{" "}
+            <strong className="text-bone">= a live, public record</strong> of how it&apos;s actually doing.
+          </li>
+        </ul>
+        <p className="text-bone">Free, no wallet. Improves odds, never guarantees. Not financial advice.</p>
+      </Section>
       <Section id="k3" title="Caller timing windows (K3)">
         <p>
           For every tracked Telegram KOL who called the token, Wump plots the window after posting in which that caller&apos;s past calls usually hit their

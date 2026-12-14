@@ -15,6 +15,29 @@ Paste any Solana token mint — or a pump.fun, DexScreener, GMGN, or GeckoTermin
 
 ---
 
+## How to use Wump
+
+New here? Three steps:
+
+1. **Paste a token.** Enter a Solana mint address, or a pump.fun, DexScreener, GMGN or GeckoTerminal link.
+2. **Read the dials.** The **Dump Dial** shows each tracked caller's usual peak window and how long ago they posted. The **hold-odds gauge** shows LOW / MED / HIGH for a fresh pump.fun graduation.
+3. **Look for the ★.** A ★ marks a high-confidence call.
+
+**Who it helps / when to use it**
+
+- **Before buying a shilled coin:** see when that caller's pumps usually peak and how long since they posted, so you know if you're late.
+- **Already in?** See whether you're before, inside or after the caller's usual peak window to plan your exit.
+- **Compare callers:** see whose pumps last and who dumps fast, from real history.
+- **Fresh pump.fun graduation:** LOW / MED / HIGH hold odds; LOW is a warning sign (snipers, bundles, concentrated holders).
+- **★ = high-confidence calls,** where it has been more accurate.
+- **[/track](https://wump-chi.vercel.app/track) = a live, public record** of how it's actually doing.
+
+More detail: the [docs](https://wump-chi.vercel.app/docs#how-to-use).
+
+Free, no wallet. Improves odds, never guarantees. Not financial advice.
+
+---
+
 ## Screenshots
 
 "Dump Dial": a 270° log-time dial runs from the call (0) to 24 h after it. The landing story plays it on scroll using the real pooled peak times of all resolved KOL calls (~20k, live count). Token pages reuse it with each caller's real window and the real time since their call. More (mobile, `/accuracy`, `/docs`, share card): [docs/screenshots/](docs/screenshots/README.md).
