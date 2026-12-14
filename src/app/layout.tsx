@@ -4,6 +4,7 @@ import "./globals.css";
 import NavHeader from "@/components/NavHeader";
 import Footer from "@/components/Footer";
 import MotionShell from "@/components/motion/MotionShell";
+import { SITE_URL, canonical } from "@/lib/site";
 
 const shoulders = Big_Shoulders({ subsets: ["latin"], weight: "variable", axes: ["opsz"], variable: "--font-shoulders", display: "swap", adjustFontFallback: false, fallback: ["Arial Narrow", "system-ui", "sans-serif"] });
 const bricolage = Bricolage_Grotesque({ subsets: ["latin"], weight: "variable", variable: "--font-bricolage", display: "swap" });
@@ -16,7 +17,11 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  // Vercel previews resolve OG image URLs to their own deployment unless NEXT_PUBLIC_SITE_URL is set
+  metadataBase: process.env.NEXT_PUBLIC_SITE_URL ? new URL(SITE_URL) : undefined,
   title: "wump — know when callers dump",
+  applicationName: "wump",
+  alternates: { canonical: canonical("/") },
   description:
     "Paste any Solana token: see when the KOLs who called it usually peaked (tested on 4,544 held-out calls) and whether a fresh pump.fun graduate tends to hold. Data by Coingecko API.",
   openGraph: {
@@ -24,6 +29,8 @@ export const metadata: Metadata = {
     description:
       "When the KOLs who called a Solana token usually peaked, and LOW/MED/HIGH hold odds for fresh pump.fun graduates. Pre-registered and tested on held-out data.",
     type: "website",
+    siteName: "wump",
+    url: canonical("/"),
   },
   twitter: {
     card: "summary_large_image",

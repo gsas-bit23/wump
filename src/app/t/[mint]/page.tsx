@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import TokenReportView from "@/components/TokenReportView";
 import { isValidMint } from "@/lib/parse-mint";
 import { getCachedTokenReport } from "@/lib/token-report";
+import { canonical } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -22,10 +23,12 @@ export async function generateMetadata({
   return {
     title,
     description,
+    alternates: isValidMint(mint) ? { canonical: canonical(`/t/${mint}`) } : undefined,
     openGraph: {
       title,
       description,
       type: "website",
+      siteName: "wump",
     },
     twitter: {
       card: "summary_large_image",

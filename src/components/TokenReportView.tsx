@@ -248,12 +248,12 @@ export default function TokenReportView({ mint, initialReport }: { mint: string;
             <div className="min-w-0">
               <div className="label truncate">{token.name}</div>
               <h1 className="display truncate text-5xl sm:text-6xl">${token.symbol.replace(/^\$+/, "")}</h1>
-              <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-dust">
-                <a href={`https://solscan.io/token/${mint}`} target="_blank" rel="noreferrer" className="link-u hover:text-bone">
+              <div className="mt-1 flex flex-wrap items-center gap-x-4 font-mono text-[11px] text-dust">
+                <a href={`https://solscan.io/token/${mint}`} target="_blank" rel="noreferrer" className="link-u inline-flex min-h-6 items-center hover:text-bone">
                   {shortAddr(mint, 6)} ↗
                 </a>
                 {token.poolAddress && (
-                  <a href={`https://www.geckoterminal.com/solana/pools/${token.poolAddress}`} target="_blank" rel="noreferrer" className="link-u hover:text-bone">
+                  <a href={`https://www.geckoterminal.com/solana/pools/${token.poolAddress}`} target="_blank" rel="noreferrer" className="link-u inline-flex min-h-6 items-center hover:text-bone">
                     Pool on GeckoTerminal ↗
                   </a>
                 )}

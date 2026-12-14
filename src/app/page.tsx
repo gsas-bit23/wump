@@ -208,7 +208,7 @@ export default async function HomePage() {
               rates={{ low: pct(obs.low.rate), medium: pct(obs.medium.rate), high: pct(obs.high.rate) }}
             />
             <p className="label mt-4 text-center">
-              how often each bucket held · {(obs.low.n + obs.medium.n + obs.high.n).toLocaleString("en-US")} later graduates
+              how often each bucket held · {(obs.low.n + obs.medium.n + obs.high.n).toLocaleString("en-US")} later graduates, by decile
             </p>
           </div>
           <Reveal className="order-1 lg:order-2">
@@ -317,7 +317,7 @@ export default async function HomePage() {
             <span className="wght-hover">Your</span> <span className="wght-hover serif text-molten">turn.</span>
           </h2>
           <div className="mt-8 max-w-2xl">
-            <SearchBar />
+            <SearchBar label="Check a Solana token (end of page)" />
           </div>
           <div className="mt-12 flex items-center justify-between gap-2">
             <span className="label">or try one</span>

@@ -17,7 +17,9 @@ import { fmtWindow } from "@/lib/format";
 import type { KolCallSignal, TokenReport } from "@/lib/types";
 
 function fmtAxisPrice(p: number): string {
-  if (!Number.isFinite(p) || p <= 0) return "";
+  if (!Number.isFinite(p) || p < 0) return "";
+  // the auto-scaled axis can put a float-noise tick near zero (e.g. 6.78e-21); memecoin prices are never that small
+  if (p < 1e-13) return "0";
   if (p >= 1) return p.toFixed(4);
   if (p >= 0.001) return p.toFixed(5);
   const n = Number(p.toPrecision(3));

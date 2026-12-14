@@ -17,8 +17,8 @@ export default function NavHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-rule bg-ink/90 backdrop-blur-[6px]">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6">
-        <Link href="/" className="group flex items-center gap-2" data-cursor="home">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-1 sm:px-6">
+        <Link href="/" className="group flex min-h-11 items-center gap-2" data-cursor="home">
           <DialMark size={28} />
           <span className="display text-[26px] leading-none text-bone transition-colors group-hover:text-volt">wump</span>
           <span className="label hidden pl-2 lg:inline">caller dump dial</span>
@@ -32,7 +32,7 @@ export default function NavHeader() {
                 key={l.href}
                 href={l.href}
                 aria-current={on ? "page" : undefined}
-                className={`relative px-2 py-2 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] transition-colors sm:px-3 sm:text-xs ${
+                className={`relative inline-flex min-h-11 items-center px-2 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] transition-colors max-[359px]:px-1.5 max-[359px]:tracking-[0.03em] sm:px-3 sm:text-xs ${
                   on ? "text-bone" : "text-dust hover:text-bone"
                 }`}
               >
@@ -41,7 +41,7 @@ export default function NavHeader() {
                 {on ? (
                   <m.span
                     layoutId="nav-underline"
-                    className="absolute inset-x-2 -bottom-[11px] h-[2px] bg-volt sm:inset-x-3"
+                    className="absolute inset-x-2 -bottom-[5px] h-[2px] bg-volt sm:inset-x-3"
                     transition={{ type: "spring", stiffness: 420, damping: 34 }}
                   />
                 ) : null}

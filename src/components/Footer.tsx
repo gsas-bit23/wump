@@ -17,14 +17,14 @@ export default function Footer() {
             </p>
           </div>
           <div className="flex flex-col items-start gap-3 sm:items-end">
-            <nav aria-label="Footer" className="flex flex-wrap gap-x-5 gap-y-2 font-mono text-xs uppercase tracking-[0.1em] text-dust">
-              <Link href="/track" className="link-u hover:text-bone">
+            <nav aria-label="Footer" className="flex flex-wrap gap-x-5 gap-y-0 font-mono text-xs uppercase tracking-[0.1em] text-dust">
+              <Link href="/track" className="link-u inline-flex min-h-11 items-center hover:text-bone">
                 Track record
               </Link>
-              <Link href="/accuracy" className="link-u hover:text-bone">
+              <Link href="/accuracy" className="link-u inline-flex min-h-11 items-center hover:text-bone">
                 Accuracy
               </Link>
-              <Link href="/docs" className="link-u hover:text-bone">
+              <Link href="/docs" className="link-u inline-flex min-h-11 items-center hover:text-bone">
                 Docs &amp; MCP
               </Link>
             </nav>

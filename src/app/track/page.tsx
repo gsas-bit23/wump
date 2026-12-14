@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { canonical } from "@/lib/site";
 import Link from "next/link";
 import CgBadge from "@/components/CgBadge";
 import CountUp from "@/components/motion/CountUp";
@@ -24,7 +25,11 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Track record — live forward test · wump",
-  description: "Every Wump prediction is logged before the outcome exists and scored later. Live hit rates vs baselines.",
+  description:
+    "Every Wump prediction is logged before the outcome exists and scored later. Live hit rates vs baselines.",
+  alternates: { canonical: canonical("/track") },
+  openGraph: { title: "Track record — live forward test · wump", description: "Every Wump prediction is logged before the outcome exists and scored later. Live hit rates vs baselines.", type: "website", siteName: "wump", url: canonical("/track") },
+  twitter: { card: "summary_large_image", title: "Track record — live forward test · wump", description: "Every Wump prediction is logged before the outcome exists and scored later. Live hit rates vs baselines." },
 };
 
 const pct = (v: number | null | undefined, d = 0) => (v == null ? "–" : `${(v * 100).toFixed(d)}%`);
@@ -201,7 +206,7 @@ function C2Row({ r, i }: { r: PaperResolvedItem; i: number }) {
 
 function Table({ head, children }: { head: string[]; children: React.ReactNode }) {
   return (
-    <div className="mt-5 overflow-x-auto">
+    <div className="mt-5 overflow-x-auto" tabIndex={0} role="region" aria-label="Recent predictions (scrolls sideways)">
       <table className="w-full text-sm">
         <thead>
           <tr>

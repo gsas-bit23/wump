@@ -6,9 +6,12 @@ import { parseMintInput } from "@/lib/parse-mint";
 export default function SearchBar({
   initialValue = "",
   compact = false,
+  label = "Check a Solana token",
 }: {
   initialValue?: string;
   compact?: boolean;
+  /** Accessible name of the search landmark (must be unique when a page has two search bars). */
+  label?: string;
 }) {
   const router = useRouter();
   const [query, setQuery] = useState(initialValue);
@@ -51,7 +54,7 @@ export default function SearchBar({
   }
 
   return (
-    <form onSubmit={onSubmit} className="w-full" role="search">
+    <form onSubmit={onSubmit} className="w-full" role="search" aria-label={label}>
       <div
         className={`group relative flex items-stretch border border-rule bg-ink-2 transition-colors focus-within:border-bone/60 ${
           compact ? "rounded-[2px]" : "rounded-[3px]"

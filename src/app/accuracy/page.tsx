@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { canonical } from "@/lib/site";
 import Link from "next/link";
 import CgBadge from "@/components/CgBadge";
 import KineticTitle from "@/components/motion/KineticTitle";
@@ -12,6 +13,9 @@ export const metadata: Metadata = {
   title: "Accuracy — pre-registered results · wump",
   description:
     "Pre-registered held-out TEST and CONFIRM validation of Wump's shipped features: K3 caller dump-timing windows and C2 pump.fun graduation hold odds.",
+  alternates: { canonical: canonical("/accuracy") },
+  openGraph: { title: "Accuracy — pre-registered results · wump", description: "Pre-registered held-out TEST and CONFIRM validation of Wump's shipped features: K3 caller dump-timing windows and C2 pump.fun graduation hold odds.", type: "website", siteName: "wump", url: canonical("/accuracy") },
+  twitter: { card: "summary_large_image", title: "Accuracy — pre-registered results · wump", description: "Pre-registered held-out TEST and CONFIRM validation of Wump's shipped features: K3 caller dump-timing windows and C2 pump.fun graduation hold odds." },
 };
 
 const pct = (v: number | null | undefined, d = 0) => (v == null ? "–" : `${(v * 100).toFixed(d)}%`);
@@ -171,7 +175,7 @@ export default function AccuracyPage() {
         <p className="mt-2 text-sm text-dust">
           {R.kol.data}. Hit = actual peak time fell inside the window. Comparator: the same-width all-KOL pooled window.
         </p>
-        <div className="mt-4 overflow-x-auto">
+        <div className="mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label="Caller timing (K3) results table (scrolls sideways)">
           <table className="w-full">
             <thead>
               <tr>
@@ -248,7 +252,7 @@ export default function AccuracyPage() {
           {R.crowd.data}. L2 logistic regression on POD + Helius pre-graduation features. Splits: DEV {R.crowd.splits.dev}, TEST {R.crowd.splits.test},
           CONFIRM {R.crowd.splits.confirm}.
         </p>
-        <div className="mt-4 overflow-x-auto">
+        <div className="mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label="Hold odds (C2) results table (scrolls sideways)">
           <table className="w-full">
             <thead>
               <tr>
@@ -306,7 +310,7 @@ export default function AccuracyPage() {
           exact percentages: <strong className="text-bone">LOW</strong> p &lt; {R.crowd.displayBuckets.lowBelow}, <strong className="text-bone">MED</strong>{" "}
           {R.crowd.displayBuckets.lowBelow}–{R.crowd.displayBuckets.highFrom}, <strong className="text-bone">HIGH</strong> ≥{" "}
           {R.crowd.displayBuckets.highFrom}. On CONFIRM those buckets held {pct(R.crowd.displayBuckets.confirmObserved.low.rate)} /{" "}
-          {pct(R.crowd.displayBuckets.confirmObserved.medium.rate)} / {pct(R.crowd.displayBuckets.confirmObserved.high.rate)} of the time.
+          {pct(R.crowd.displayBuckets.confirmObserved.medium.rate)} / {pct(R.crowd.displayBuckets.confirmObserved.high.rate)} of the time (each CONFIRM decile counted in the bucket of its mean prediction).
         </p>
       </section>
 

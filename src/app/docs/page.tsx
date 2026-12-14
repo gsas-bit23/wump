@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { canonical } from "@/lib/site";
 import Link from "next/link";
 import CgBadge from "@/components/CgBadge";
 import KineticTitle from "@/components/motion/KineticTitle";
@@ -10,6 +11,9 @@ export const metadata: Metadata = {
   title: "Docs — methods, CoinGecko API & MCP · wump",
   description:
     "How Wump computes caller dump-timing windows (K3) and pump.fun graduation hold odds (C2), how CoinGecko API and Solana are used, and free MCP usage.",
+  alternates: { canonical: canonical("/docs") },
+  openGraph: { title: "Docs — methods, CoinGecko API & MCP · wump", description: "How Wump computes caller dump-timing windows (K3) and pump.fun graduation hold odds (C2), how CoinGecko API and Solana are used, and free MCP usage.", type: "website", siteName: "wump", url: canonical("/docs") },
+  twitter: { card: "summary_large_image", title: "Docs — methods, CoinGecko API & MCP · wump", description: "How Wump computes caller dump-timing windows (K3) and pump.fun graduation hold odds (C2), how CoinGecko API and Solana are used, and free MCP usage." },
 };
 
 function C({ children }: { children: React.ReactNode }) {
@@ -200,7 +204,7 @@ export default function DocsPage() {
           <strong className="text-bone">CoinGecko API</strong> powers live market stats, pool liquidity, candlestick charts, pool-link resolution, and both
           upstream outcome labels (HitShit KOL <C>time_to_peak</C> and POD graduation <C>p0</C> / 1 h hold prices).
         </p>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="CoinGecko endpoints (scrolls sideways)">
           <table className="w-full text-left text-xs">
             <thead className="label text-[10px]">
               <tr>
@@ -214,6 +218,8 @@ export default function DocsPage() {
                 ["/onchain/networks/solana/tokens/{mint}?include=top_pools", "Live price, mcap, liquidity, 24h vol, top pool & DEX", "1"],
                 ["/onchain/networks/solana/pools/{pool}/ohlcv/{tf}", "Token price chart candles + K3/C2 historical outcome scoring", "1"],
                 ["/onchain/networks/solana/pools/{pool}", "Resolves pasted DexScreener / GeckoTerminal pool URLs", "0–1"],
+                ["/onchain/networks/solana/pools/{pool}/ohlcv/minute", "Live forward test: scores every logged prediction (15-min candles for K3, 1-min for C2)", "1 per pool per pass"],
+                ["/onchain/networks/solana/tokens/{mint}/pools", "Live forward test: pool for a token HitShit / POD hasn't cached", "≤ 1 per new token"],
                 ["/key", "Monthly credit tracking and 80k budget guard", "0"],
               ].map(([e, u, c]) => (
                 <tr key={e} className="border-t border-rule">
@@ -238,7 +244,7 @@ export default function DocsPage() {
       </Section>
 
       <Section id="credits" title="Credits per token">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Credits per token (scrolls sideways)">
           <table className="w-full text-left text-xs">
             <thead className="label text-[10px]">
               <tr>
@@ -278,7 +284,7 @@ export default function DocsPage() {
           <C>/api/mcp</C> speaks MCP over Streamable HTTP (JSON-RPC 2.0, read-only). Tool <C>token_report(mint)</C> returns live CoinGecko market stats,
           K3 caller windows, and C2 hold odds as JSON. Free, no key, 15 uncached / 60 total calls per hour per IP.
         </p>
-        <pre className="num overflow-x-auto border border-rule bg-ink p-4 text-[12px] text-tide">{MCP_EXAMPLE}</pre>
+        <pre tabIndex={0} aria-label="MCP request example" className="num overflow-x-auto border border-rule bg-ink p-4 text-[12px] text-tide">{MCP_EXAMPLE}</pre>
       </Section>
 
       <Section id="faq" title="FAQ">

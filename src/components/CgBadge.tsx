@@ -1,3 +1,8 @@
+/**
+ * CoinGecko API attribution, shown next to every block of CoinGecko data.
+ * Text-only on purpose: the attribution guide (brand.coingecko.com/resources/attribution-guide) allows a text credit with a
+ * link, and forbids modified/approximated logos, so we don't draw one.
+ */
 export default function CgBadge({ className = "" }: { className?: string }) {
   return (
     <a
@@ -5,13 +10,8 @@ export default function CgBadge({ className = "" }: { className?: string }) {
       target="_blank"
       rel="noreferrer"
       data-cursor="coingecko"
-      className={`inline-flex items-center gap-1.5 font-mono text-[11px] font-medium tracking-[0.02em] text-dust transition-colors hover:text-volt ${className}`}
+      className={`inline-flex min-h-6 items-center font-mono text-[11px] font-medium tracking-[0.02em] text-dust transition-colors hover:text-volt ${className}`}
     >
-      <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="12" r="11" fill="#8dc63f" />
-        <circle cx="12" cy="12" r="7.5" fill="#fff" />
-        <circle cx="14" cy="10" r="2.4" fill="#1b1b1b" />
-      </svg>
       Data by Coingecko API
     </a>
   );

@@ -61,7 +61,7 @@ export default async function Image({ params }: { params: Promise<{ mint: string
   const win = head
     ? { s: head.windowStartMin, e: head.windowEndMin, who: head.source === "kol" ? head.displayName : "all tracked callers" }
     : report?.kols.pooledWindow
-      ? { s: report.kols.pooledWindow.startMin, e: report.kols.pooledWindow.endMin, who: "all tracked callers" }
+      ? { s: report.kols.pooledWindow.startMin, e: report.kols.pooledWindow.endMin, who: "no caller on this token · all-caller reference" }
       : null;
   const hold = report?.crowd.bucket ? HOLD[report.crowd.bucket] : null;
   const logoUrl = await fetchLogoDataUri(report?.token.image);
